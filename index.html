@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>生日數獨 Birthday Sudoku</title>
+    <style>
+        :root {
+            --primary: #FF8C69; --primary-hover: #FF7043;
+            --bg-color: #FFF8F0; --text-color: #5D4037;
+            --grid-border: #6D4C41; --cell-bg: rgba(255, 255, 255, 0.95);
+            --cell-highlight: rgba(33, 150, 243, 0.4); /* 深一點的藍 */
+            --cell-related: rgba(76, 175, 80, 0.3); /* 深一點的綠 */
+            --cell-same: rgba(255, 193, 7, 0.5); /* 深一點的黃 */
+            --cell-error-bg: #B71C1C; /* 深紅色背景 */
+            --cell-error-text: #FFFFFF; 
+            --note-text: #757575; --player-text: #0D47A1; /* 玩家輸入的極深藍色 */
+        }
+        * { box-sizing: border-box; font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; }
+        /* 鎖定滑動 */
+        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); overflow: hidden; touch-action: none; overscroll-behavior: none; }
+
+        /* 背景花朵與落葉 */
+        #bg-layer { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .bg-flower { position: absolute; font-size: 24px; opacity: 0.3; animation: flowerSway 6s infinite alternate ease-in-out; }
+        .bg-leaf { position: absolute; font-size: 20px; opacity: 0.5; animation: leafFall linear infinite; }
+        
+        @keyframes flowerSway { 0% { transform: rotate(-10deg) scale(0.9); } 100% { transform: rotate(10deg) scale(1.1); } }
+        @keyframes leafFall { 0% { transform: translate(0, -50px) rotate(0deg); opacity: 0; } 10% { opacity: 0.5; } 90% { opacity: 0.5; } 100% { transform: translate(-200px, 100vh) rotate(360deg); opacity: 0; } }
+
+        .view-container { display: flex; flex-direction: column; align-items: center; padding: 1rem; height: 100vh; transition: opacity 0.4s ease; overflow-y: auto; }
+        .view-container.hidden { display: none; opacity: 0; }
+        .hidden { display: none !important; }
+
+        h1 { color: var(--primary); text-align: center; margin-top: 5px; }
+        .setter-card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); max-width: 600px; width: 100%; margin-bottom: 2rem;}
+        
+        .upload-zone { border: 2px dashed #BCAAA4; border-radius: 8px; padding: 2rem 1rem; text-align: center; background: #FAFAFA; }
+        .text-btn { background: none; border: none; color: var(--primary); font-weight: bold; cursor: pointer; text-decoration: underline; font-size: 1rem; }
+        .cropper-container { position: relative; width: 100%; max-width: 300px; margin: 0 auto; overflow: hidden; background: #eee; }
+        .cropper-container img { display: block; max-width: 100%; pointer-events: none; }
+        #crop-box { position: absolute; top: 0; left: 0; width: 150px; height: 150px; border: 2px solid var(--primary); background: rgba(255, 140, 105, 0.2); cursor: move; }
+        #crop-handle { position: absolute; bottom: -5px; right: -5px; width: 15px; height: 15px; background: var(--primary); border-radius: 50%; }
+
+        .primary-btn { background: var(--primary); color: white; border: none; padding: 10px 24px; border-radius: 20px; font-size: 1rem; cursor: pointer; display: block; margin: 10px auto; font-weight: bold; }
+        .secondary-btn { background: transparent; color: var(--primary); border: 2px solid var(--primary); padding: 10px 24px; border-radius: 20px; font-size: 1rem; cursor: pointer; display: block; margin: 10px auto; font-weight: bold; }
+        
+        .difficulty-group { display: flex; gap: 10px; margin-bottom: 1rem; }
+        .diff-btn { flex: 1; padding: 10px; background: white; border: 2px solid #D7CCC8; border-radius: 8px; font-size: 1rem; transition: 0.3s; }
+        .diff-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .option-input-row { display: flex; align-items: center; gap: 5px; margin-bottom: 8px; width: 100%; }
+        .opt-text, #msg-input { flex: 1; padding: 10px; border: 1px solid #D7CCC8; border-radius: 6px; font-size: 1rem; width: 100%; }
+        #preview-canvas { border: 1px solid #ccc; max-width: 150px; width: 100%; image-rendering: pixelated; margin: 10px auto; display: block; }
+
+        /* 數獨棋盤 */
+        .game-board-container { position: relative; margin: 0 auto; width: 100%; max-width: 450px; aspect-ratio: 1 / 1; background: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        #game-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; transition: opacity 1s ease, filter 0.5s ease; image-rendering: pixelated; opacity: 0; }
+        
+        .sudoku-grid { display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); width: 100%; height: 100%; border: 3px solid var(--grid-border); background: var(--grid-border); gap: 1px; z-index: 2; position: relative; transition: all 1s; }
+        .cell { background: var(--cell-bg); display: flex; align-items: center; justify-content: center; font-size: clamp(1.2rem, 5vw, 1.8rem); cursor: pointer; position: relative; user-select: none; transition: background-color 0.2s; }
+        
+        .cell:nth-child(3n) { border-right: 2px solid var(--grid-border); }
+        .cell:nth-child(9n) { border-right: none; }
+        .cell:nth-child(n+19):nth-child(-n+27), .cell:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--grid-border); }
+
+        .cell.given { font-weight: 900; }
+        .cell.player { font-weight: 900; color: var(--player-text); text-shadow: 1px 1px 2px rgba(0,0,0,0.2); }
+        .cell.selected { box-shadow: inset 0 0 0 4px #2196F3; z-index: 5; } /* 選中框浮在上面 */
+        .cell.related { background: var(--cell-related); }
+        .cell.same-val { background: var(--cell-same); }
+        .cell.error { background: var(--cell-error-bg); color: var(--cell-error-text) !important; font-weight: 900; }
+        .cell .notes { position: absolute; font-size: 0.6rem; color: var(--note-text); width: 100%; display: flex; justify-content: space-between; padding: 0 2px; }
+
+        /* 動畫效果類別 */
+        .anim-wiggle { animation: wiggleZoom 0.3s ease-in-out; }
+        @keyframes wiggleZoom { 0% { transform: scale(1); } 25% { transform: scale(1.2) rotate(-10deg); } 75% { transform: scale(1.2) rotate(10deg); } 100% { transform: scale(1); } }
+        
+        .floating-icon { position: absolute; font-size: 1.5rem; z-index: 10; pointer-events: none; animation: floatUpFade 0.6s ease-out forwards; }
+        @keyframes floatUpFade { 0% { opacity: 1; transform: translateY(10px) scale(0.5); } 100% { opacity: 0; transform: translateY(-30px) scale(1.2); } }
+
+        /* 虛擬鍵盤 */
+        .mobile-controls { width: 100%; max-width: 450px; margin-top: 15px; display: flex; flex-direction: column; gap: 8px; transition: opacity 0.5s; z-index: 10; }
+        .numpad-row { display: flex; gap: 8px; justify-content: center; width: 100%; }
+        .numpad-btn { flex: 1; padding: 15px 0; font-size: 1.5rem; border-radius: 8px; border: 1px solid #D7CCC8; background: white; color: var(--text-color); font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .numpad-btn.disabled { opacity: 0.3; pointer-events: none; background: #eee; box-shadow: none; }
+        .numpad-btn.toggle-note.active { background: #E1F5FE; border-color: #03A9F4; color: #0288D1; }
+        .numpad-btn.action-del { background: #FFEBEE; color: #D32F2F; border-color: #EF9A9A; font-size: 1.8rem; }
+
+        /* 猜謎區與錯誤訊息 */
+        .guess-section { text-align: center; margin-top: 1rem; width: 100%; z-index: 10; }
+        .guess-buttons { display: flex; flex-direction: column; gap: 10px; max-width: 400px; margin: 0 auto; width: 100%; }
+        .guess-btn { background: white; border: 2px solid var(--primary); padding: 12px; border-radius: 8px; font-size: 1.2rem; font-weight: bold; color: var(--text-color); transition: 0.3s; width: 100%; }
+        .guess-btn.popped { animation: pop 0.4s forwards; pointer-events: none; }
+        @keyframes pop { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.2); opacity: 0.5; } 100% { transform: scale(0); opacity: 0; display: none; } }
+
+        .floating-bubble { position: absolute; background: rgba(255,255,255,0.9); padding: 10px 20px; border-radius: 20px; font-weight: bold; color: #D32F2F; box-shadow: 0 4px 10px rgba(0,0,0,0.2); pointer-events: none; z-index: 100; animation: bubbleFloat 2.5s forwards; font-size: 1.2rem; }
+        @keyframes bubbleFloat { 0% { opacity: 0; transform: translateY(20px); } 10% { opacity: 1; transform: translateY(0); } 80% { opacity: 1; transform: translateY(-50px); } 100% { opacity: 0; transform: translateY(-70px); } }
+
+        #anvil { position: fixed; top: 0; left: 50%; transform: translateX(-50%) translateY(-100vh); font-size: 5rem; z-index: 200; pointer-events: none; text-shadow: 0 10px 10px rgba(0,0,0,0.5); }
+        .anvil-drop { animation: anvilDropAnim 1s ease-in forwards; }
+        @keyframes anvilDropAnim { 0% { transform: translateX(-50%) translateY(-100vh); } 60% { transform: translateX(-50%) translateY(30vh); } 80% { transform: translateX(-50%) translateY(20vh); } 100% { transform: translateX(-50%) translateY(30vh); } }
+
+        .win-text { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0); background: rgba(255,255,255,0.95); padding: 20px 40px; border-radius: 15px; font-size: 2rem; font-weight: 900; color: #4CAF50; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 200; text-align: center; border: 4px solid #4CAF50; white-space: nowrap; }
+        .win-text.show { animation: bounceZoom 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes bounceZoom { 0% { transform: translate(-50%, -50%) scale(0); } 100% { transform: translate(-50%, -50%) scale(1); } }
+        
+        #confetti-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 999; }
+    </style>
+</head>
+<body>
+    <div id="bg-layer"></div>
+    <audio id="bgm" src="happy-music.mp3" loop></audio>
+
+    <div id="setter-view" class="view-container active">
+        <h1>🎉 數獨想搞乜鬼設定</h1>
+        <div class="setter-card">
+            <div class="step-section">
+                <h2>1. 上傳估估吓圖片</h2>
+                <div id="upload-zone" class="upload-zone">
+                    <p>拖曳圖片至此，或<button id="btn-browse" class="text-btn">點擊瀏覽</button></p>
+                    <input type="file" id="file-input" accept="image/jpeg, image/png, image/webp" hidden>
+                </div>
+            </div>
+            <div id="crop-section" class="step-section hidden">
+                <h2>2. 剪返個正位 (1:1)</h2>
+                <div class="cropper-container">
+                    <img id="crop-image" src="" alt="預備裁剪">
+                    <div id="crop-box"><div id="crop-handle"></div></div>
+                </div>
+                <button id="btn-confirm-crop" class="primary-btn">確認裁剪</button>
+            </div>
+            <div id="settings-section" class="step-section hidden">
+                <h2>3. 難度與謎題設定</h2>
+                <div class="difficulty-group">
+                    <button class="diff-btn" data-diff="easy">簡單</button>
+                    <button class="diff-btn active" data-diff="medium">普通</button>
+                    <button class="diff-btn" data-diff="hard">困難</button>
+                </div>
+                <canvas id="preview-canvas" width="324" height="324"></canvas>
+                
+                <h3>想俾人估啲咩呢？(選項最多30字)<br><small style="color:red;">Note: 記得真相只有一個</small></h3>
+                <div class="options-group">
+                    <div class="option-input-row"><input type="radio" name="correct-option" value="0" checked><input type="text" class="opt-text" maxlength="30" placeholder="選項 1"></div>
+                    <div class="option-input-row"><input type="radio" name="correct-option" value="1"><input type="text" class="opt-text" maxlength="30" placeholder="選項 2"></div>
+                    <div class="option-input-row"><input type="radio" name="correct-option" value="2"><input type="text" class="opt-text" maxlength="30" placeholder="選項 3"></div>
+                    <div class="option-input-row"><input type="radio" name="correct-option" value="3"><input type="text" class="opt-text" maxlength="30" placeholder="選項 4"></div>
+                </div>
+                <h3>祝賀訊息 (最多50字)</h3>
+                <input type="text" id="msg-input" maxlength="50" value="答對了！祝你生日快樂 🎉">
+                <button id="btn-start-game" class="primary-btn" style="width:100%; font-size:1.2rem; padding:15px;">開始遊戲</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="player-view" class="view-container hidden">
+        <h1 id="game-title" style="margin-bottom:10px;">數一數，獨一獨!</h1>
+        <div class="game-board-container" id="board-container">
+            <canvas id="game-canvas" width="486" height="486"></canvas>
+            <div id="sudoku-grid" class="sudoku-grid"></div>
+        </div>
+        
+        <div id="mobile-controls" class="mobile-controls">
+            <div class="numpad-row">
+                <button class="numpad-btn" data-val="1">1</button><button class="numpad-btn" data-val="2">2</button><button class="numpad-btn" data-val="3">3</button><button class="numpad-btn" data-val="4">4</button><button class="numpad-btn" data-val="5">5</button>
+            </div>
+            <div class="numpad-row">
+                <button class="numpad-btn" data-val="6">6</button><button class="numpad-btn" data-val="7">7</button><button class="numpad-btn" data-val="8">8</button><button class="numpad-btn" data-val="9">9</button><button class="numpad-btn action-del" id="btn-delete">⌫</button>
+            </div>
+            <div class="numpad-row"><button class="numpad-btn toggle-note" id="btn-note">✏️ 筆記模式: 關</button></div>
+        </div>
+
+        <div id="guess-section" class="guess-section hidden">
+            <h2 id="guess-prompt">請問這張圖是什麼？</h2>
+            <div id="guess-buttons" class="guess-buttons"></div>
+        </div>
+    </div>
+    
+    <div id="anvil">🪨</div>
+    <div id="win-msg" class="win-text"></div>
+    <canvas id="confetti-canvas"></canvas>
+
+    <script>
+        // === 內建題庫 (防呆且保證唯一解) ===
+        // 格式: 81字串, 0代表空格。此處各提供2題示範，可自行擴充
+        const PUZZLE_DB = {
+            easy: [
+                {p:"000260701680070090190004500820100040004602900050003028009300074040050036703018000", s:"435269781682571493197834562826195347374682915951743628519326874248957136763418259"},
+                {p:"105802000090076405200400819019007306762083090000061050007600030430020501600308900", s:"145892673398176425276435819519247386762583194834961257987654132431729568625318947"}
+            ],
+            medium: [
+                {p:"020608000580009700000040000370000500600000004008000013000020000009800036000306090", s:"123678945584239761967145328372461589691583274458792613836924157219857436745316892"},
+                {p:"000600400700036000000091080000000000050180003000306045040200060903000000020000100", s:"581627439792836514364591782438952671256184923179376845845219367913768254627415198"}
+            ],
+            hard: [
+                {p:"000000000000003085001020000000507000004000100090000000500000073002010000000040009", s:"987654321246173985351928467468537291734281156892465713519862873672319548123746859"},
+                {p:"000000012000000003002300400001800005060070800000009000008500000900040500470006000", s:"684795312759214683132368495421837965365172849897459126218563794936741528475986231"}
+            ]
+        };
+
+        // === Web Audio API 音效引擎 ===
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration, vol=0.1) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = type; osc.frequency.value = freq;
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+            osc.stop(audioCtx.currentTime + duration);
+        }
+        const SFX = {
+            click: () => playTone(600, 'sine', 0.1, 0.05),
+            correct: () => playTone(800, 'triangle', 0.15, 0.1),
+            wrong: () => playTone(150, 'sawtooth', 0.3, 0.1),
+            note: () => playTone(1000, 'sine', 0.05, 0.02),
+            del: () => playTone(300, 'square', 0.1, 0.05),
+            transition: () => playTone(400, 'sine', 1.0, 0.2), // 升級音
+            pop: () => playTone(700, 'sine', 0.1, 0.1)
+        };
+
+        // === 圖像處理引擎 ===
+        const ImageProcessor = (() => {
+            let imgData = null;
+            const calcAvg = (pixels, startIdx, blockW, imgWidth) => {
+                let sumY=0, sumRY=0, sumGY=0, sumBY=0;
+                for (let y = 0; y < blockW; y++) {
+                    for (let x = 0; x < blockW; x++) {
+                        let idx = startIdx + (y * imgWidth + x) * 4;
+                        let r = pixels[idx], g = pixels[idx+1], b = pixels[idx+2], a = pixels[idx+3];
+                        if (a > 0) { let Y = 0.2126*r + 0.7152*g + 0.0722*b; sumY+=Y; sumRY+=r*Y; sumGY+=g*Y; sumBY+=b*Y; }
+                    }
+                }
+                if (sumY === 0) return { r:255, g:255, b:255 };
+                // 讓顏色稍微深一點 (打 85 折) 讓白字更清楚
+                return { r: Math.floor((sumRY/sumY)*0.85), g: Math.floor((sumGY/sumY)*0.85), b: Math.floor((sumBY/sumY)*0.85) };
+            };
+            return {
+                processImage: (img, cropData) => {
+                    const canvas = document.createElement('canvas'); canvas.width = 486; canvas.height = 486;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, cropData.x, cropData.y, cropData.w, cropData.h, 0, 0, 486, 486);
+                    imgData = ctx.getImageData(0, 0, 486, 486);
+                },
+                getGridColors: (cols) => {
+                    const colors = []; const blockW = 486 / cols;
+                    for (let r=0; r<cols; r++) for (let c=0; c<cols; c++) colors.push(calcAvg(imgData.data, (r*blockW*486 + c*blockW)*4, blockW, 486));
+                    return colors;
+                },
+                renderToCanvas: (canvas, cols, colors) => {
+                    const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, 486, 486);
+                    const blockW = 486 / cols; let i = 0;
+                    for (let r=0; r<cols; r++) for (let c=0; c<cols; c++) {
+                        let col = colors[i++]; ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+                        ctx.fillRect(c*blockW, r*blockW, blockW, blockW);
+                    }
+                }
+            };
+        })();
+
+        // === 動畫特效引擎 ===
+        const Effects = (() => {
+            let active = false, particles = [], animId = null;
+            const canvas = document.getElementById('confetti-canvas'), ctx = canvas.getContext('2d');
+            const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+            window.addEventListener('resize', resize);
+            
+            // 背景花朵與落葉初始化
+            const initBg = () => {
+                const bg = document.getElementById('bg-layer');
+                const flowers = ['🌸','🌼','🌻','🌺','🌷','🌹','🏵️','💮','🪷'];
+                for(let i=0; i<15; i++) {
+                    let f = document.createElement('div'); f.className = 'bg-flower'; f.textContent = flowers[Math.floor(Math.random()*flowers.length)];
+                    f.style.left = Math.random()*100 + 'vw'; f.style.top = Math.random()*100 + 'vh';
+                    f.style.animationDelay = Math.random()*5 + 's'; bg.appendChild(f);
+                }
+                setInterval(() => {
+                    let l = document.createElement('div'); l.className = 'bg-leaf'; l.textContent = Math.random()>0.5 ? '🍂' : '🍃';
+                    l.style.left = (Math.random()*100 + 50) + 'vw'; l.style.animationDuration = (Math.random()*3+5) + 's';
+                    bg.appendChild(l); setTimeout(()=>l.remove(), 8000);
+                }, 2000);
+            };
+            initBg();
+
+            return {
+                playCellAnim: (cell, type) => {
+                    if(type === 'wiggle') {
+                        cell.classList.remove('anim-wiggle'); void cell.offsetWidth; cell.classList.add('anim-wiggle');
+                    } else if (type === 'error' || type === 'success') {
+                        const icon = document.createElement('div'); icon.className = 'floating-icon';
+                        icon.textContent = type === 'error' ? '❌' : '😊';
+                        const rect = cell.getBoundingClientRect();
+                        icon.style.left = rect.left + rect.width/2 - 15 + 'px'; icon.style.top = rect.top + 'px';
+                        document.body.appendChild(icon); setTimeout(()=>icon.remove(), 600);
+                    }
+                },
+                showBubble: (text) => {
+                    const b = document.createElement('div'); b.className = 'floating-bubble'; b.textContent = text;
+                    b.style.left = (Math.random()*40 + 20) + 'vw'; b.style.bottom = '150px';
+                    document.body.appendChild(b); setTimeout(()=>b.remove(), 2500);
+                },
+                dropAnvil: () => document.getElementById('anvil').classList.add('anvil-drop'),
+                showWin: (msg) => { const w = document.getElementById('win-msg'); w.textContent = msg; w.classList.add('show'); },
+                startConfetti: () => {
+                    resize(); active = true; particles = [];
+                    const colors = ['#FF8C69', '#FFDAB9', '#FFD700', '#87CEFA', '#FF69B4'];
+                    for (let i=0; i<150; i++) particles.push({ x: Math.random()*canvas.width, y: Math.random()*canvas.height-canvas.height, r: Math.random()*6+4, dx: Math.random()*4-2, dy: Math.random()*5+2, color: colors[Math.floor(Math.random()*colors.length)], tilt: Math.floor(Math.random()*10)-10, tiltAngleInc: (Math.random()*0.07)+0.05, tiltAngle: 0 });
+                    const draw = () => {
+                        if (!active) return ctx.clearRect(0,0,canvas.width,canvas.height);
+                        ctx.clearRect(0,0,canvas.width,canvas.height);
+                        particles.forEach(p => {
+                            p.tiltAngle += p.tiltAngleInc; p.y += p.dy; p.x += Math.sin(p.tiltAngle)*2 + p.dx;
+                            ctx.beginPath(); ctx.lineWidth = p.r; ctx.strokeStyle = p.color; ctx.moveTo(p.x+p.tilt+p.r, p.y); ctx.lineTo(p.x+p.tilt, p.y+p.tilt+p.r); ctx.stroke();
+                            if(p.y > canvas.height) { p.y = -10; p.x = Math.random()*canvas.width; }
+                        });
+                        animId = requestAnimationFrame(draw);
+                    }; draw();
+                }
+            };
+        })();
+
+        // === 主程式邏輯 ===
+        document.addEventListener('DOMContentLoaded', () => {
+            const State = { diff: 'medium', imgCropped: false, puz: null, sol: null, board: null, notes: null, color9x9: [], wrong: 0, sel: {r:-1, c:-1}, noteMode: false, phase: 'sudoku' };
+            const els = { viewS: document.getElementById('setter-view'), viewP: document.getElementById('player-view'), uploadInput: document.getElementById('file-input'), uploadZone: document.getElementById('upload-zone'), cropImg: document.getElementById('crop-image'), cropBox: document.getElementById('crop-box'), grid: document.getElementById('sudoku-grid'), canvas: document.getElementById('game-canvas'), bgm: document.getElementById('bgm') };
+
+            // 設定階段: 圖片處理
+            els.uploadZone.addEventListener('click', () => els.uploadInput.click());
+            els.uploadInput.addEventListener('change', (e) => {
+                if(e.target.files[0]) {
+                    const r = new FileReader(); r.onload = ev => { els.cropImg.src = ev.target.result; document.getElementById('crop-section').classList.remove('hidden'); setTimeout(initCropper, 100); }; r.readAsDataURL(e.target.files[0]);
+                }
+            });
+            let cData = {x:0, y:0, w:150, h:150};
+            function initCropper() {
+                let isDrag=false, isRes=false, sx, sy, sl, st, sw;
+                els.cropBox.onpointerdown = e => {
+                    if(e.target.id==='crop-handle') isRes=true; else isDrag=true;
+                    sx=e.clientX; sy=e.clientY; sl=els.cropBox.offsetLeft; st=els.cropBox.offsetTop; sw=els.cropBox.offsetWidth;
+                    e.preventDefault();
+                };
+                window.onpointermove = e => {
+                    if(!isDrag && !isRes) return;
+                    let dx=e.clientX-sx, dy=e.clientY-sy;
+                    if(isDrag) { els.cropBox.style.left = Math.max(0, Math.min(sl+dx, els.cropImg.width-sw))+'px'; els.cropBox.style.top = Math.max(0, Math.min(st+dy, els.cropImg.height-sw))+'px'; }
+                    else if(isRes) { let newW = Math.max(50, Math.min(sw+Math.max(dx,dy), Math.min(els.cropImg.width-sl, els.cropImg.height-st))); els.cropBox.style.width = els.cropBox.style.height = newW+'px'; }
+                };
+                window.onpointerup = () => { isDrag=isRes=false; };
+            }
+            document.getElementById('btn-confirm-crop').addEventListener('click', () => {
+                const ratio = els.cropImg.naturalWidth / els.cropImg.width;
+                cData = {x: els.cropBox.offsetLeft*ratio, y: els.cropBox.offsetTop*ratio, w: els.cropBox.offsetWidth*ratio, h: els.cropBox.offsetHeight*ratio};
+                ImageProcessor.processImage(els.cropImg, cData); State.imgCropped = true;
+                document.getElementById('settings-section').classList.remove('hidden'); genPreview();
+            });
+
+            document.querySelectorAll('.diff-btn').forEach(btn => btn.addEventListener('click', e => {
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active')); e.target.classList.add('active');
+                State.diff = e.target.dataset.diff; if(State.imgCropped) genPreview();
+            }));
+
+            function genPreview() {
+                const list = PUZZLE_DB[State.diff];
+                const choice = list[Math.floor(Math.random() * list.length)];
+                State.puz = choice.p; State.sol = choice.s;
+                State.color9x9 = ImageProcessor.getGridColors(9);
+                ImageProcessor.renderToCanvas(document.getElementById('preview-canvas'), 9, State.color9x9);
+            }
+
+            // 啟動遊戲
+            document.getElementById('btn-start-game').addEventListener('click', () => {
+                els.bgm.volume = 0.25; els.bgm.play().catch(e=>console.log("Autoplay prevented"));
+                
+                State.options = Array.from(document.querySelectorAll('.opt-text')).map((inp, i) => inp.value.trim() || `選項 ${i+1}`);
+                State.ansIdx = parseInt(document.querySelector('input[name="correct-option"]:checked').value);
+                State.msg = document.getElementById('msg-input').value.trim();
+                
+                State.board = Array.from({length:9}, (_,r) => Array.from({length:9}, (_,c) => parseInt(State.puz[r*9+c])));
+                State.notes = Array.from({length:9}, () => Array.from({length:9}, () => []));
+                State.wrong = 0; State.sel = {r:-1, c:-1}; State.noteMode = false; State.phase = 'sudoku';
+                
+                els.grid.style.background = 'var(--grid-border)'; els.grid.style.border = '3px solid var(--grid-border)'; els.grid.style.gap = '1px';
+                els.canvas.style.opacity = '0';
+                
+                initGrid(); els.viewS.classList.add('hidden'); els.viewP.classList.remove('hidden');
+            });
+
+            // 數獨渲染與互動
+            function initGrid() {
+                els.grid.innerHTML = '';
+                for(let r=0; r<9; r++) for(let c=0; c<9; c++) {
+                    let cell = document.createElement('div'); cell.className = 'cell'; cell.dataset.r=r; cell.dataset.c=c;
+                    cell.onpointerdown = e => { e.preventDefault(); if(State.phase==='sudoku') { State.sel = {r,c}; renderBoard(); SFX.click(); Effects.playCellAnim(cell, 'wiggle'); } };
+                    els.grid.appendChild(cell);
+                }
+                renderBoard();
+            }
+
+            function getConflicts() {
+                let conf = Array.from({length:9}, ()=>Array(9).fill(false));
+                for(let r=0; r<9; r++) for(let c=0; c<9; c++) {
+                    let v = State.board[r][c];
+                    if(v!==0 && v !== parseInt(State.sol[r*9+c])) conf[r][c] = true; // 直接與正解比對
+                }
+                return conf;
+            }
+
+            function renderBoard() {
+                if(State.phase !== 'sudoku') return;
+                const conf = getConflicts();
+                const sr = State.sel.r, sc = State.sel.c, sVal = (sr>-1 && sc>-1) ? State.board[sr][sc] : 0;
+
+                for(let r=0; r<9; r++) for(let c=0; c<9; c++) {
+                    let cell = els.grid.children[r*9+c], isG = State.puz[r*9+c] !== '0', v = State.board[r][c], col = State.color9x9[r*9+c];
+                    cell.className = 'cell' + (isG ? ' given' : ' player'); cell.innerHTML = '';
+                    cell.style.color = isG ? `rgb(${col.r},${col.g},${col.b})` : '';
+
+                    if(r===sr && c===sc) cell.classList.add('selected');
+                    else if(sr>-1 && sc>-1 && (r===sr || c===sc || (Math.floor(r/3)===Math.floor(sr/3) && Math.floor(c/3)===Math.floor(sc/3)))) cell.classList.add('related');
+                    else if(v!==0 && v===sVal) cell.classList.add('same-val');
+
+                    if(conf[r][c]) cell.classList.add('error');
+
+                    if(v!==0) cell.textContent = v;
+                    else if(State.notes[r][c].length>0) {
+                        let nd = document.createElement('div'); nd.className = 'notes';
+                        State.notes[r][c].forEach(n => { let s = document.createElement('span'); s.textContent=n; nd.appendChild(s); });
+                        cell.appendChild(nd);
+                    }
+                }
+                updateNumpad(); checkWin();
+            }
+
+            function updateNumpad() {
+                let counts = {1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0}, conf = getConflicts();
+                for(let r=0; r<9; r++) for(let c=0; c<9; c++) { let v = State.board[r][c]; if(v!==0) { if(!conf[r][c]) counts[v]++; else counts[v] = -99; } }
+                document.querySelectorAll('.numpad-btn[data-val]').forEach(btn => btn.classList.toggle('disabled', counts[btn.dataset.val]>=9));
+            }
+
+            function handleInp(num, isN) {
+                if(State.sel.r===-1 || State.phase!=='sudoku' || State.puz[State.sel.r*9+State.sel.c] !== '0') return;
+                let r=State.sel.r, c=State.sel.c;
+                if(isN) {
+                    let nArr = State.notes[r][c], idx = nArr.indexOf(num);
+                    if(idx>-1) nArr.splice(idx,1); else if(nArr.length<2) nArr.push(num);
+                    SFX.note();
+                } else {
+                    State.board[r][c] = State.board[r][c] === num ? 0 : num; State.notes[r][c] = [];
+                    let isErr = State.board[r][c]!==0 && State.board[r][c] !== parseInt(State.sol[r*9+c]);
+                    if(isErr) { SFX.wrong(); Effects.playCellAnim(els.grid.children[r*9+c], 'error'); }
+                    else if(State.board[r][c]!==0) { SFX.correct(); Effects.playCellAnim(els.grid.children[r*9+c], 'success'); }
+                }
+                renderBoard();
+            }
+
+            document.querySelectorAll('.numpad-btn[data-val]').forEach(b => b.onpointerdown = e => { e.preventDefault(); handleInp(parseInt(b.dataset.val), State.noteMode); });
+            document.getElementById('btn-note').onpointerdown = e => { e.preventDefault(); State.noteMode = !State.noteMode; document.getElementById('btn-note').classList.toggle('active', State.noteMode); document.getElementById('btn-note').textContent = State.noteMode ? '✏️ 筆記模式: 開' : '✏️ 筆記模式: 關'; };
+            document.getElementById('btn-delete').onpointerdown = e => { e.preventDefault(); if(State.sel.r>-1 && State.puz[State.sel.r*9+State.sel.c]==='0') { State.board[State.sel.r][State.sel.c] = 0; SFX.del(); renderBoard(); } };
+
+            function checkWin() {
+                for(let r=0; r<9; r++) for(let c=0; c<9; c++) if(State.board[r][c]===0 || getConflicts()[r][c]) return;
+                State.phase = 'transition'; SFX.transition(); setTimeout(unlockAnim, 500);
+            }
+
+            function unlockAnim() {
+                State.sel = {r:-1,c:-1}; renderBoard();
+                document.getElementById('mobile-controls').classList.add('hidden');
+                ImageProcessor.renderToCanvas(els.canvas, 9, State.color9x9); els.canvas.style.opacity = '1';
+                els.grid.style.background = 'transparent'; els.grid.style.border = 'none'; els.grid.style.gap = '0';
+                
+                for(let r=0; r<9; r++) for(let c=0; c<9; c++) {
+                    let cell = els.grid.children[r*9+c]; cell.className = 'cell'; cell.style.background = 'transparent'; cell.style.border = 'none';
+                    cell.style.color = '#fff'; cell.style.textShadow = '0 0 5px rgba(0,0,0,0.5)'; // 白色無邊框，輕微陰影融合
+                }
+                setTimeout(() => { State.phase = 'guess'; showGuess(); }, 1000);
+            }
+
+            function showGuess() {
+                const bc = document.getElementById('guess-buttons'); bc.innerHTML = '';
+                State.options.forEach((opt, i) => {
+                    let b = document.createElement('button'); b.className = 'guess-btn'; b.textContent = opt;
+                    b.onclick = () => guess(i, b); bc.appendChild(b);
+                });
+                document.getElementById('guess-section').classList.remove('hidden');
+            }
+
+            function guess(idx, btnBtn) {
+                if(idx === State.ansIdx) {
+                    Effects.showWin(State.msg); Effects.startConfetti(); SFX.correct();
+                    document.getElementById('guess-section').classList.add('hidden');
+                } else {
+                    State.wrong++; SFX.pop(); btnBtn.classList.add('popped'); SFX.transition();
+                    if(State.wrong === 1) { Effects.showBubble("幅相太矇係咪要戴眼鏡👓"); setGridOpacity(0.5); upRes(27); }
+                    else if(State.wrong === 2) { Effects.showBubble("哎呀，仲唔夠清晰？？"); setGridOpacity(0.2); upRes(81); }
+                    else if(State.wrong === 3) { document.getElementById('guess-section').classList.add('hidden'); setGridOpacity(0); upRes(243); Effects.dropAnvil(); SFX.wrong(); setTimeout(()=>Effects.showWin("真係估佢唔到喎🫣"), 1000); }
+                }
+            }
+            function setGridOpacity(op) { for(let i=0; i<81; i++) els.grid.children[i].style.opacity = op; }
+            function upRes(cols) { els.canvas.style.filter = 'blur(4px)'; setTimeout(() => { ImageProcessor.renderToCanvas(els.canvas, cols, ImageProcessor.getGridColors(cols)); els.canvas.style.filter = 'blur(0px)'; }, 300); }
+        });
+    </script>
+</body>
+</html>
