@@ -9,19 +9,21 @@
             --primary: #FF8C69; --primary-hover: #FF7043;
             --bg-color: #FFF8F0; --text-color: #5D4037;
             --grid-border: #6D4C41; --cell-bg: rgba(255, 255, 255, 0.95);
-            /* 回歸初代並加深 20% 的舒服色系 */
             --cell-highlight: #B3E5FC; 
             --cell-related: #DCEDC8; 
             --cell-same: #FFF59D; 
-            --cell-error-bg: #B71C1C; /* 深紅色背景 */
+            --cell-error-bg: #B71C1C; 
             --cell-error-text: #FFFFFF; 
-            --note-text: #757575; --player-text: #0D47A1; /* 玩家輸入的極深藍色 */
+            --note-text: #757575; --player-text: #0D47A1;
         }
         * { box-sizing: border-box; font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; }
-        /* 鎖定滑動 */
-        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); overflow: hidden; touch-action: none; overscroll-behavior: none; }
+        
+        /* 預設允許滑動，僅防止 iOS 的回彈邊界效果 */
+        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); overscroll-behavior: none; }
+        
+        /* 當進入遊戲階段時，才加上這個 class 來鎖死畫面，防止數獨操作時螢幕亂滑 */
+        body.playing { overflow: hidden; touch-action: none; }
 
-        /* 背景花朵與落葉 */
         #bg-layer { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
         .bg-flower { position: absolute; font-size: 24px; opacity: 0.3; animation: flowerSway 6s infinite alternate ease-in-out; }
         .bg-leaf { position: absolute; font-size: 20px; opacity: 0.5; animation: leafFall linear infinite; }
@@ -29,14 +31,14 @@
         @keyframes flowerSway { 0% { transform: rotate(-10deg) scale(0.9); } 100% { transform: rotate(10deg) scale(1.1); } }
         @keyframes leafFall { 0% { transform: translate(0, -50px) rotate(0deg); opacity: 0; } 10% { opacity: 0.5; } 90% { opacity: 0.5; } 100% { transform: translate(-200px, 100vh) rotate(360deg); opacity: 0; } }
 
-        .view-container { display: flex; flex-direction: column; align-items: center; padding: 1rem; height: 100vh; transition: opacity 0.4s ease; overflow-y: auto; }
+        /* 改回 min-height 讓內容可以自然撐開往下捲動 */
+        .view-container { display: flex; flex-direction: column; align-items: center; padding: 1rem; min-height: 100vh; transition: opacity 0.4s ease; width: 100%; }
         .view-container.hidden { display: none; opacity: 0; }
         .hidden { display: none !important; }
 
         h1 { color: var(--primary); text-align: center; margin-top: 5px; }
         .setter-card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); max-width: 600px; width: 100%; margin-bottom: 2rem;}
         
-        /* 修復上傳區的游標與互動 */
         .upload-zone { border: 2px dashed #BCAAA4; border-radius: 8px; padding: 3rem 1rem; text-align: center; background: #FAFAFA; cursor: pointer; transition: border 0.3s, background 0.3s; }
         .upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); background: #FFF3E0; }
         .text-btn { background: none; border: none; color: var(--primary); font-weight: bold; cursor: pointer; text-decoration: underline; font-size: 1rem; pointer-events: none; }
@@ -57,14 +59,12 @@
         .opt-text, #msg-input { flex: 1; padding: 10px; border: 1px solid #D7CCC8; border-radius: 6px; font-size: 1rem; width: 100%; }
         #preview-canvas { border: 1px solid #ccc; max-width: 150px; width: 100%; image-rendering: pixelated; margin: 10px auto; display: block; }
 
-        /* 新版音樂控制條 (+/- 按鈕) */
         #audio-controls { position: fixed; bottom: 20px; right: 20px; background: rgba(255,255,255,0.9); padding: 5px 8px; border-radius: 25px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); z-index: 1000; font-weight: bold; color: var(--text-color); }
         .vol-btn { background: var(--primary); color: white; border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: 0.2s; }
         .vol-btn:active { transform: scale(0.9); }
         .vol-btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
         #vol-display { min-width: 45px; text-align: center; }
 
-        /* 數獨棋盤 */
         .game-board-container { position: relative; margin: 0 auto; width: 100%; max-width: 450px; aspect-ratio: 1 / 1; background: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
         #game-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; transition: opacity 1s ease, filter 0.5s ease; image-rendering: pixelated; opacity: 0; }
         
@@ -83,14 +83,12 @@
         .cell.error { background: var(--cell-error-bg); color: var(--cell-error-text) !important; font-weight: 900; }
         .cell .notes { position: absolute; font-size: 0.6rem; color: var(--note-text); width: 100%; display: flex; justify-content: space-between; padding: 0 2px; }
 
-        /* 動畫效果類別 */
         .anim-wiggle { animation: wiggleZoom 0.3s ease-in-out; }
         @keyframes wiggleZoom { 0% { transform: scale(1); } 25% { transform: scale(1.2) rotate(-10deg); } 75% { transform: scale(1.2) rotate(10deg); } 100% { transform: scale(1); } }
         
         .floating-icon { position: absolute; font-size: 1.5rem; z-index: 10; pointer-events: none; animation: floatUpFade 0.6s ease-out forwards; }
         @keyframes floatUpFade { 0% { opacity: 1; transform: translateY(10px) scale(0.5); } 100% { opacity: 0; transform: translateY(-30px) scale(1.2); } }
 
-        /* 虛擬鍵盤 */
         .mobile-controls { width: 100%; max-width: 450px; margin-top: 15px; display: flex; flex-direction: column; gap: 8px; transition: opacity 0.5s; z-index: 10; }
         .numpad-row { display: flex; gap: 8px; justify-content: center; width: 100%; }
         .numpad-btn { flex: 1; padding: 15px 0; font-size: 1.5rem; border-radius: 8px; border: 1px solid #D7CCC8; background: white; color: var(--text-color); font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); cursor: pointer; }
@@ -98,7 +96,6 @@
         .numpad-btn.toggle-note.active { background: #E1F5FE; border-color: #03A9F4; color: #0288D1; }
         .numpad-btn.action-del { background: #FFEBEE; color: #D32F2F; border-color: #EF9A9A; font-size: 1.8rem; }
 
-        /* 猜謎區與錯誤訊息 */
         .guess-section { text-align: center; margin-top: 1rem; width: 100%; z-index: 10; }
         .guess-buttons { display: flex; flex-direction: column; gap: 10px; max-width: 400px; margin: 0 auto; width: 100%; }
         .guess-btn { background: white; border: 2px solid var(--primary); padding: 12px; border-radius: 8px; font-size: 1.2rem; font-weight: bold; color: var(--text-color); transition: 0.3s; width: 100%; cursor: pointer; }
@@ -199,18 +196,15 @@
     <canvas id="confetti-canvas"></canvas>
 
     <script>
-        // === 內建題庫 ===
         const PUZZLE_DB = {
             easy: [{p:"000260701680070090190004500820100040004602900050003028009300074040050036703018000", s:"435269781682571493197834562826195347374682915951743628519326874248957136763418259"}],
             medium: [{p:"020608000580009700000040000370000500600000004008000013000020000009800036000306090", s:"123678945584239761967145328372461589691583274458792613836924157219857436745316892"}],
             hard: [{p:"000000000000003085001020000000507000004000100090000000500000073002010000000040009", s:"987654321246173985351928467468537291734281156892465713519862873672319548123746859"}]
         };
 
-        // === Web Audio API 音效引擎 ===
         const SFX = (() => {
             const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             let unlocked = false;
-
             const unlockAudio = () => {
                 if(unlocked) return;
                 const buf = audioCtx.createBuffer(1, 1, 22050);
@@ -243,10 +237,9 @@
             };
         })();
 
-        // === 新版音量控制 ===
         const bgm = document.getElementById('bgm');
         const volLevels = [0, 15, 30, 45, 60, 75, 100];
-        let currVolIdx = 1; // 預設 15%
+        let currVolIdx = 1; 
         bgm.volume = volLevels[currVolIdx] / 100;
         
         const updateVolUI = () => {
@@ -261,9 +254,8 @@
         document.getElementById('vol-up').addEventListener('click', () => {
             if(currVolIdx < volLevels.length - 1) { currVolIdx++; SFX.click(); updateVolUI(); }
         });
-        updateVolUI(); // 初始化按鈕狀態
+        updateVolUI();
 
-        // === 圖像處理引擎 ===
         const ImageProcessor = (() => {
             let imgData = null;
             const calcAvg = (pixels, startIdx, blockW, imgWidth) => {
@@ -301,7 +293,6 @@
             };
         })();
 
-        // === 動畫特效引擎 ===
         const Effects = (() => {
             let active = false, particles = [], animId = null;
             const canvas = document.getElementById('confetti-canvas'), ctx = canvas.getContext('2d');
@@ -363,16 +354,11 @@
             };
         })();
 
-        // === 主程式邏輯 ===
         document.addEventListener('DOMContentLoaded', () => {
             const State = { diff: 'medium', imgCropped: false, puz: null, sol: null, board: null, notes: null, color9x9: [], wrong: 0, sel: {r:-1, c:-1}, noteMode: false, phase: 'sudoku' };
             const els = { viewS: document.getElementById('setter-view'), viewP: document.getElementById('player-view'), uploadInput: document.getElementById('file-input'), uploadZone: document.getElementById('upload-zone'), cropImg: document.getElementById('crop-image'), cropBox: document.getElementById('crop-box'), grid: document.getElementById('sudoku-grid'), canvas: document.getElementById('game-canvas') };
 
-            // 修復上傳區 (拖曳與點擊)
-            els.uploadZone.addEventListener('click', () => {
-                // 注意：這裡不呼叫 SFX.click()，因為 Safari 在合成音效後會阻擋 file dialog 開啟
-                els.uploadInput.click();
-            });
+            els.uploadZone.addEventListener('click', () => { els.uploadInput.click(); });
             els.uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); els.uploadZone.classList.add('dragover'); });
             els.uploadZone.addEventListener('dragleave', (e) => { els.uploadZone.classList.remove('dragover'); });
             els.uploadZone.addEventListener('drop', (e) => {
@@ -431,6 +417,10 @@
             document.getElementById('btn-start-game').addEventListener('click', () => {
                 SFX.click();
                 bgm.play().catch(e=>console.log("Autoplay prevented"));
+                
+                // 動態鎖死螢幕，防止 iOS 數獨亂滑
+                document.body.classList.add('playing');
+                window.scrollTo(0, 0);
                 
                 State.options = Array.from(document.querySelectorAll('.opt-text')).map((inp, i) => inp.value.trim() || `選項 ${i+1}`);
                 State.ansIdx = parseInt(document.querySelector('input[name="correct-option"]:checked').value);
