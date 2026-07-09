@@ -14,14 +14,10 @@
             --cell-same: #FFF59D; 
             --cell-error-bg: #B71C1C; 
             --cell-error-text: #FFFFFF; 
-            --note-text: #757575; --player-text: #0D47A1;
+            --note-text: #757575; --player-text: #0D47A1; 
         }
         * { box-sizing: border-box; font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; }
-        
-        /* 預設允許滑動，僅防止 iOS 的回彈邊界效果 */
         body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); overscroll-behavior: none; }
-        
-        /* 當進入遊戲階段時，才加上這個 class 來鎖死畫面，防止數獨操作時螢幕亂滑 */
         body.playing { overflow: hidden; touch-action: none; }
 
         #bg-layer { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -31,7 +27,6 @@
         @keyframes flowerSway { 0% { transform: rotate(-10deg) scale(0.9); } 100% { transform: rotate(10deg) scale(1.1); } }
         @keyframes leafFall { 0% { transform: translate(0, -50px) rotate(0deg); opacity: 0; } 10% { opacity: 0.5; } 90% { opacity: 0.5; } 100% { transform: translate(-200px, 100vh) rotate(360deg); opacity: 0; } }
 
-        /* 改回 min-height 讓內容可以自然撐開往下捲動 */
         .view-container { display: flex; flex-direction: column; align-items: center; padding: 1rem; min-height: 100vh; transition: opacity 0.4s ease; width: 100%; }
         .view-container.hidden { display: none; opacity: 0; }
         .hidden { display: none !important; }
@@ -43,12 +38,17 @@
         .upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); background: #FFF3E0; }
         .text-btn { background: none; border: none; color: var(--primary); font-weight: bold; cursor: pointer; text-decoration: underline; font-size: 1rem; pointer-events: none; }
         
-        .cropper-container { position: relative; width: 100%; max-width: 300px; margin: 0 auto; overflow: hidden; background: #eee; }
+        .cropper-container { position: relative; width: 100%; max-width: 300px; margin: 0 auto; overflow: hidden; background: #eee; border: 1px solid #ccc; }
         .cropper-container img { display: block; max-width: 100%; pointer-events: none; }
-        #crop-box { position: absolute; top: 0; left: 0; width: 150px; height: 150px; border: 2px solid var(--primary); background: rgba(255, 140, 105, 0.2); cursor: move; }
-        #crop-handle { position: absolute; bottom: -5px; right: -5px; width: 15px; height: 15px; background: var(--primary); border-radius: 50%; }
+        #crop-box { position: absolute; top: 0; left: 0; width: 150px; height: 150px; border: 2px solid var(--primary); background: rgba(255, 140, 105, 0.2); pointer-events: none; transition: all 0.1s ease; }
+        
+        /* 裁剪按鈕控制區 */
+        .crop-controls { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 15px; }
+        .crop-row { display: flex; gap: 15px; }
+        .ctrl-btn { background: #F5F5F5; border: 1px solid #CCC; border-radius: 8px; padding: 10px 15px; font-size: 1.2rem; cursor: pointer; font-weight: bold; }
+        .ctrl-btn:active { background: #E0E0E0; transform: scale(0.95); }
 
-        .primary-btn { background: var(--primary); color: white; border: none; padding: 10px 24px; border-radius: 20px; font-size: 1rem; cursor: pointer; display: block; margin: 10px auto; font-weight: bold; }
+        .primary-btn { background: var(--primary); color: white; border: none; padding: 10px 24px; border-radius: 20px; font-size: 1rem; cursor: pointer; display: block; margin: 15px auto 10px auto; font-weight: bold; }
         .secondary-btn { background: transparent; color: var(--primary); border: 2px solid var(--primary); padding: 10px 24px; border-radius: 20px; font-size: 1rem; cursor: pointer; display: block; margin: 10px auto; font-weight: bold; }
         
         .difficulty-group { display: flex; gap: 10px; margin-bottom: 1rem; }
@@ -58,12 +58,6 @@
         .option-input-row { display: flex; align-items: center; gap: 5px; margin-bottom: 8px; width: 100%; }
         .opt-text, #msg-input { flex: 1; padding: 10px; border: 1px solid #D7CCC8; border-radius: 6px; font-size: 1rem; width: 100%; }
         #preview-canvas { border: 1px solid #ccc; max-width: 150px; width: 100%; image-rendering: pixelated; margin: 10px auto; display: block; }
-
-        #audio-controls { position: fixed; bottom: 20px; right: 20px; background: rgba(255,255,255,0.9); padding: 5px 8px; border-radius: 25px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); z-index: 1000; font-weight: bold; color: var(--text-color); }
-        .vol-btn { background: var(--primary); color: white; border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: 0.2s; }
-        .vol-btn:active { transform: scale(0.9); }
-        .vol-btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
-        #vol-display { min-width: 45px; text-align: center; }
 
         .game-board-container { position: relative; margin: 0 auto; width: 100%; max-width: 450px; aspect-ratio: 1 / 1; background: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
         #game-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; transition: opacity 1s ease, filter 0.5s ease; image-rendering: pixelated; opacity: 0; }
@@ -120,13 +114,6 @@
     <div id="bg-layer"></div>
     <audio id="bgm" src="happy-music.mp3" loop></audio>
 
-    <div id="audio-controls">
-        <span>🎵</span>
-        <button id="vol-down" class="vol-btn">－</button>
-        <span id="vol-display">15%</span>
-        <button id="vol-up" class="vol-btn">＋</button>
-    </div>
-
     <div id="setter-view" class="view-container active">
         <h1>🎉 數獨想搞乜鬼設定</h1>
         <div class="setter-card">
@@ -137,14 +124,28 @@
                     <input type="file" id="file-input" accept="image/jpeg, image/png, image/webp" hidden>
                 </div>
             </div>
+            
             <div id="crop-section" class="step-section hidden">
                 <h2>2. 剪返個正位 (1:1)</h2>
                 <div class="cropper-container">
                     <img id="crop-image" src="" alt="預備裁剪">
-                    <div id="crop-box"><div id="crop-handle"></div></div>
+                    <div id="crop-box"></div>
+                </div>
+                <div class="crop-controls">
+                    <button id="crop-up" class="ctrl-btn">⬆️</button>
+                    <div class="crop-row">
+                        <button id="crop-left" class="ctrl-btn">⬅️</button>
+                        <button id="crop-right" class="ctrl-btn">➡️</button>
+                    </div>
+                    <button id="crop-down" class="ctrl-btn">⬇️</button>
+                    <div class="crop-row" style="margin-top:5px;">
+                        <button id="crop-zoom-in" class="ctrl-btn">➕ 放大</button>
+                        <button id="crop-zoom-out" class="ctrl-btn">➖ 縮小</button>
+                    </div>
                 </div>
                 <button id="btn-confirm-crop" class="primary-btn">確認裁剪</button>
             </div>
+            
             <div id="settings-section" class="step-section hidden">
                 <h2>3. 難度與謎題設定</h2>
                 <div class="difficulty-group">
@@ -196,35 +197,40 @@
     <canvas id="confetti-canvas"></canvas>
 
     <script>
+        // 設定音樂音量為 10%
+        document.getElementById('bgm').volume = 0.1;
+
         const PUZZLE_DB = {
             easy: [{p:"000260701680070090190004500820100040004602900050003028009300074040050036703018000", s:"435269781682571493197834562826195347374682915951743628519326874248957136763418259"}],
             medium: [{p:"020608000580009700000040000370000500600000004008000013000020000009800036000306090", s:"123678945584239761967145328372461589691583274458792613836924157219857436745316892"}],
             hard: [{p:"000000000000003085001020000000507000004000100090000000500000073002010000000040009", s:"987654321246173985351928467468537291734281156892465713519862873672319548123746859"}]
         };
 
-        const SFX = (() => {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            let unlocked = false;
-            const unlockAudio = () => {
-                if(unlocked) return;
+        // 強化 AudioContext 解鎖機制
+        let audioCtx = null;
+        const initAudio = () => {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
                 const buf = audioCtx.createBuffer(1, 1, 22050);
                 const src = audioCtx.createBufferSource();
                 src.buffer = buf; src.connect(audioCtx.destination); src.start(0);
-                audioCtx.resume().then(() => { unlocked = true; });
-                window.removeEventListener('touchstart', unlockAudio);
-                window.removeEventListener('click', unlockAudio);
-            };
-            window.addEventListener('touchstart', unlockAudio, {once: true});
-            window.addEventListener('click', unlockAudio, {once: true});
+                audioCtx.resume();
+            }
+        };
 
+        const SFX = (() => {
             function play(freq, type, duration, vol=0.1) {
-                if(audioCtx.state === 'suspended') audioCtx.resume();
-                const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-                osc.type = type; osc.frequency.value = freq;
-                osc.connect(gain); gain.connect(audioCtx.destination);
-                osc.start(); gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
-                osc.stop(audioCtx.currentTime + duration);
+                initAudio(); // 確保每次點擊都嘗試喚醒
+                if(audioCtx && audioCtx.state === 'running') {
+                    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+                    osc.type = type; osc.frequency.value = freq;
+                    osc.connect(gain); gain.connect(audioCtx.destination);
+                    osc.start(); gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+                    osc.stop(audioCtx.currentTime + duration);
+                }
             }
             return {
                 click: () => play(600, 'sine', 0.1, 0.05),
@@ -236,25 +242,6 @@
                 pop: () => play(700, 'sine', 0.1, 0.1)
             };
         })();
-
-        const bgm = document.getElementById('bgm');
-        const volLevels = [0, 15, 30, 45, 60, 75, 100];
-        let currVolIdx = 1; 
-        bgm.volume = volLevels[currVolIdx] / 100;
-        
-        const updateVolUI = () => {
-            bgm.volume = volLevels[currVolIdx] / 100;
-            document.getElementById('vol-display').textContent = volLevels[currVolIdx] + '%';
-            document.getElementById('vol-down').disabled = (currVolIdx === 0);
-            document.getElementById('vol-up').disabled = (currVolIdx === volLevels.length - 1);
-        };
-        document.getElementById('vol-down').addEventListener('click', () => {
-            if(currVolIdx > 0) { currVolIdx--; SFX.click(); updateVolUI(); }
-        });
-        document.getElementById('vol-up').addEventListener('click', () => {
-            if(currVolIdx < volLevels.length - 1) { currVolIdx++; SFX.click(); updateVolUI(); }
-        });
-        updateVolUI();
 
         const ImageProcessor = (() => {
             let imgData = null;
@@ -358,7 +345,7 @@
             const State = { diff: 'medium', imgCropped: false, puz: null, sol: null, board: null, notes: null, color9x9: [], wrong: 0, sel: {r:-1, c:-1}, noteMode: false, phase: 'sudoku' };
             const els = { viewS: document.getElementById('setter-view'), viewP: document.getElementById('player-view'), uploadInput: document.getElementById('file-input'), uploadZone: document.getElementById('upload-zone'), cropImg: document.getElementById('crop-image'), cropBox: document.getElementById('crop-box'), grid: document.getElementById('sudoku-grid'), canvas: document.getElementById('game-canvas') };
 
-            els.uploadZone.addEventListener('click', () => { els.uploadInput.click(); });
+            els.uploadZone.addEventListener('click', () => { initAudio(); els.uploadInput.click(); });
             els.uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); els.uploadZone.classList.add('dragover'); });
             els.uploadZone.addEventListener('dragleave', (e) => { els.uploadZone.classList.remove('dragover'); });
             els.uploadZone.addEventListener('drop', (e) => {
@@ -372,30 +359,38 @@
             function handleFile(file) {
                 if(!file.type.match('image.*')) return alert('請上傳有效的圖片檔！');
                 const r = new FileReader(); 
-                r.onload = ev => { els.cropImg.src = ev.target.result; document.getElementById('crop-section').classList.remove('hidden'); setTimeout(initCropper, 100); }; 
+                r.onload = ev => { els.cropImg.src = ev.target.result; document.getElementById('crop-section').classList.remove('hidden'); initCropControls(); }; 
                 r.readAsDataURL(file);
             }
 
-            let cData = {x:0, y:0, w:150, h:150};
-            function initCropper() {
-                let isDrag=false, isRes=false, sx, sy, sl, st, sw;
-                els.cropBox.onpointerdown = e => {
-                    if(e.target.id==='crop-handle') isRes=true; else isDrag=true;
-                    sx=e.clientX; sy=e.clientY; sl=els.cropBox.offsetLeft; st=els.cropBox.offsetTop; sw=els.cropBox.offsetWidth;
-                    e.preventDefault();
-                };
-                window.onpointermove = e => {
-                    if(!isDrag && !isRes) return;
-                    let dx=e.clientX-sx, dy=e.clientY-sy;
-                    if(isDrag) { els.cropBox.style.left = Math.max(0, Math.min(sl+dx, els.cropImg.width-sw))+'px'; els.cropBox.style.top = Math.max(0, Math.min(st+dy, els.cropImg.height-sw))+'px'; }
-                    else if(isRes) { let newW = Math.max(50, Math.min(sw+Math.max(dx,dy), Math.min(els.cropImg.width-sl, els.cropImg.height-st))); els.cropBox.style.width = els.cropBox.style.height = newW+'px'; }
-                };
-                window.onpointerup = () => { isDrag=isRes=false; };
+            // 新版按鈕裁剪邏輯
+            let cbLeft = 0, cbTop = 0, cbSize = 150;
+            function initCropControls() {
+                cbLeft = 0; cbTop = 0; cbSize = 150;
+                updateCropBox();
             }
+            function updateCropBox() {
+                const maxL = els.cropImg.width - cbSize;
+                const maxT = els.cropImg.height - cbSize;
+                cbLeft = Math.max(0, Math.min(cbLeft, maxL));
+                cbTop = Math.max(0, Math.min(cbTop, maxT));
+                els.cropBox.style.left = cbLeft + 'px';
+                els.cropBox.style.top = cbTop + 'px';
+                els.cropBox.style.width = cbSize + 'px';
+                els.cropBox.style.height = cbSize + 'px';
+            }
+            const cropStep = 15;
+            document.getElementById('crop-up').onclick = () => { SFX.click(); cbTop -= cropStep; updateCropBox(); };
+            document.getElementById('crop-down').onclick = () => { SFX.click(); cbTop += cropStep; updateCropBox(); };
+            document.getElementById('crop-left').onclick = () => { SFX.click(); cbLeft -= cropStep; updateCropBox(); };
+            document.getElementById('crop-right').onclick = () => { SFX.click(); cbLeft += cropStep; updateCropBox(); };
+            document.getElementById('crop-zoom-in').onclick = () => { SFX.click(); cbSize += cropStep; updateCropBox(); };
+            document.getElementById('crop-zoom-out').onclick = () => { SFX.click(); cbSize = Math.max(50, cbSize - cropStep); updateCropBox(); };
+
             document.getElementById('btn-confirm-crop').addEventListener('click', () => {
                 SFX.click();
                 const ratio = els.cropImg.naturalWidth / els.cropImg.width;
-                cData = {x: els.cropBox.offsetLeft*ratio, y: els.cropBox.offsetTop*ratio, w: els.cropBox.offsetWidth*ratio, h: els.cropBox.offsetHeight*ratio};
+                const cData = {x: cbLeft*ratio, y: cbTop*ratio, w: cbSize*ratio, h: cbSize*ratio};
                 ImageProcessor.processImage(els.cropImg, cData); State.imgCropped = true;
                 document.getElementById('settings-section').classList.remove('hidden'); genPreview();
             });
@@ -416,9 +411,8 @@
 
             document.getElementById('btn-start-game').addEventListener('click', () => {
                 SFX.click();
-                bgm.play().catch(e=>console.log("Autoplay prevented"));
+                document.getElementById('bgm').play().catch(e=>console.log("Autoplay prevented"));
                 
-                // 動態鎖死螢幕，防止 iOS 數獨亂滑
                 document.body.classList.add('playing');
                 window.scrollTo(0, 0);
                 
