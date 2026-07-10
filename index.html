@@ -2,23 +2,26 @@
 <html lang="zh-HK">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>生日數獨 Birthday Sudoku</title>
     <style>
         :root {
             --primary: #FF8C69; --primary-hover: #FF7043;
             --bg-color: #FFF8F0; --text-color: #5D4037;
             --grid-border: #6D4C41; --cell-bg: rgba(255, 255, 255, 0.95);
-            --cell-highlight: #B3E5FC; 
-            --cell-related: #DCEDC8; 
-            --cell-same: #FFF59D; 
-            --cell-error-bg: #B71C1C; 
+            /* 初代顏色微幅加深 15~20% */
+            --cell-highlight: #81D4FA; 
+            --cell-related: #C5E1A5; 
+            --cell-same: #FFF176; 
+            --cell-error-bg: #E53935; /* 錯誤紅 */
             --cell-error-text: #FFFFFF; 
             --note-text: #757575; --player-text: #0D47A1; 
         }
-        * { box-sizing: border-box; font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; }
-        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); overscroll-behavior: none; }
-        body.playing { overflow: hidden; touch-action: none; }
+        
+        /* 防雙擊縮放與反白，全面優化觸控體驗 */
+        * { box-sizing: border-box; font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+        body.playing { overflow: hidden; }
 
         #bg-layer { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
         .bg-flower { position: absolute; font-size: 24px; opacity: 0.3; animation: flowerSway 6s infinite alternate ease-in-out; }
@@ -27,92 +30,109 @@
         @keyframes flowerSway { 0% { transform: rotate(-10deg) scale(0.9); } 100% { transform: rotate(10deg) scale(1.1); } }
         @keyframes leafFall { 0% { transform: translate(0, -50px) rotate(0deg); opacity: 0; } 10% { opacity: 0.5; } 90% { opacity: 0.5; } 100% { transform: translate(-200px, 100vh) rotate(360deg); opacity: 0; } }
 
-        .view-container { display: flex; flex-direction: column; align-items: center; padding: 1rem; min-height: 100vh; transition: opacity 0.4s ease; width: 100%; }
+        /* 使用 100svh 完美避開 iOS 上下工具列 */
+        .view-container { display: flex; flex-direction: column; align-items: center; padding: 1rem; min-height: 100svh; transition: opacity 0.4s ease; width: 100%; overflow-y: auto; }
         .view-container.hidden { display: none; opacity: 0; }
         .hidden { display: none !important; }
 
-        h1 { color: var(--primary); text-align: center; margin-top: 5px; }
+        h1 { color: var(--primary); text-align: center; margin-top: 5px; font-size: 1.8rem; }
         .setter-card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); max-width: 600px; width: 100%; margin-bottom: 2rem;}
         
-        .upload-zone { border: 2px dashed #BCAAA4; border-radius: 8px; padding: 3rem 1rem; text-align: center; background: #FAFAFA; cursor: pointer; transition: border 0.3s, background 0.3s; }
-        .upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); background: #FFF3E0; }
-        .text-btn { background: none; border: none; color: var(--primary); font-weight: bold; cursor: pointer; text-decoration: underline; font-size: 1rem; pointer-events: none; }
+        .upload-zone { border: 2px dashed #BCAAA4; border-radius: 8px; padding: 2rem 1rem; text-align: center; background: #FAFAFA; cursor: pointer; transition: border 0.3s; }
+        .upload-zone:active { background: #FFF3E0; }
+        .text-btn { background: none; border: none; color: var(--primary); font-weight: bold; text-decoration: underline; font-size: 1rem; pointer-events: none; }
         
-        .cropper-container { position: relative; width: 100%; max-width: 300px; margin: 0 auto; overflow: hidden; background: #eee; border: 1px solid #ccc; }
+        .cropper-container { position: relative; width: 100%; max-width: 280px; margin: 0 auto; overflow: hidden; background: #eee; border: 1px solid #ccc; line-height: 0; }
         .cropper-container img { display: block; max-width: 100%; pointer-events: none; }
-        #crop-box { position: absolute; top: 0; left: 0; width: 150px; height: 150px; border: 2px solid var(--primary); background: rgba(255, 140, 105, 0.2); pointer-events: none; transition: all 0.1s ease; }
+        #crop-box { position: absolute; top: 0; left: 0; width: 150px; height: 150px; border: 2px solid var(--primary); background: rgba(255, 140, 105, 0.3); pointer-events: none; transition: all 0.05s linear; box-shadow: 0 0 0 999px rgba(0,0,0,0.4); }
         
-        /* 裁剪按鈕控制區 */
-        .crop-controls { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 15px; }
-        .crop-row { display: flex; gap: 15px; }
-        .ctrl-btn { background: #F5F5F5; border: 1px solid #CCC; border-radius: 8px; padding: 10px 15px; font-size: 1.2rem; cursor: pointer; font-weight: bold; }
-        .ctrl-btn:active { background: #E0E0E0; transform: scale(0.95); }
+        /* 裁剪滑桿設計 */
+        .crop-sliders { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; width: 100%; max-width: 280px; margin-left: auto; margin-right: auto; }
+        .crop-sliders label { font-size: 0.9rem; font-weight: bold; color: var(--text-color); display: flex; justify-content: space-between; }
+        .crop-sliders input[type="range"] { width: 100%; touch-action: pan-x; margin: 0; height: 25px; accent-color: var(--primary); }
 
-        .primary-btn { background: var(--primary); color: white; border: none; padding: 10px 24px; border-radius: 20px; font-size: 1rem; cursor: pointer; display: block; margin: 15px auto 10px auto; font-weight: bold; }
-        .secondary-btn { background: transparent; color: var(--primary); border: 2px solid var(--primary); padding: 10px 24px; border-radius: 20px; font-size: 1rem; cursor: pointer; display: block; margin: 10px auto; font-weight: bold; }
+        .primary-btn { background: var(--primary); color: white; border: none; padding: 12px 24px; border-radius: 20px; font-size: 1.1rem; cursor: pointer; display: block; margin: 15px auto 10px auto; font-weight: bold; width: 100%; }
+        .primary-btn:active { transform: scale(0.98); background: var(--primary-hover); }
         
         .difficulty-group { display: flex; gap: 10px; margin-bottom: 1rem; }
-        .diff-btn { flex: 1; padding: 10px; background: white; border: 2px solid #D7CCC8; border-radius: 8px; font-size: 1rem; transition: 0.3s; cursor: pointer; }
+        .diff-btn { flex: 1; padding: 10px; background: white; border: 2px solid #D7CCC8; border-radius: 8px; font-size: 1rem; transition: 0.2s; cursor: pointer; font-weight: bold; }
         .diff-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
 
         .option-input-row { display: flex; align-items: center; gap: 5px; margin-bottom: 8px; width: 100%; }
-        .opt-text, #msg-input { flex: 1; padding: 10px; border: 1px solid #D7CCC8; border-radius: 6px; font-size: 1rem; width: 100%; }
-        #preview-canvas { border: 1px solid #ccc; max-width: 150px; width: 100%; image-rendering: pixelated; margin: 10px auto; display: block; }
+        .opt-text, #msg-input { flex: 1; padding: 12px; border: 1px solid #D7CCC8; border-radius: 6px; font-size: 1rem; width: 100%; outline: none; }
+        .opt-text:focus, #msg-input:focus { border-color: var(--primary); }
+        #preview-canvas { border: 1px solid #ccc; max-width: 150px; width: 100%; image-rendering: pixelated; margin: 10px auto; display: block; border-radius: 8px; }
 
-        .game-board-container { position: relative; margin: 0 auto; width: 100%; max-width: 450px; aspect-ratio: 1 / 1; background: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-        #game-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; transition: opacity 1s ease, filter 0.5s ease; image-rendering: pixelated; opacity: 0; }
+        /* 遊戲階段 UI */
+        .game-board-container { position: relative; margin: 0 auto; width: 100%; max-width: 420px; aspect-ratio: 1 / 1; background: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-radius: 4px; overflow: hidden; }
+        #game-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; transition: opacity 1.5s ease, filter 0.8s ease; image-rendering: pixelated; opacity: 0; }
         
         .sudoku-grid { display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); width: 100%; height: 100%; border: 3px solid var(--grid-border); background: var(--grid-border); gap: 1px; z-index: 2; position: relative; transition: all 1s; }
-        .cell { background: var(--cell-bg); display: flex; align-items: center; justify-content: center; font-size: clamp(1.2rem, 5vw, 1.8rem); cursor: pointer; position: relative; user-select: none; transition: background-color 0.2s; }
+        .cell { background: var(--cell-bg); display: flex; align-items: center; justify-content: center; font-size: clamp(1.2rem, 6vw, 1.8rem); cursor: pointer; position: relative; transition: background-color 0.1s; }
         
         .cell:nth-child(3n) { border-right: 2px solid var(--grid-border); }
         .cell:nth-child(9n) { border-right: none; }
         .cell:nth-child(n+19):nth-child(-n+27), .cell:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--grid-border); }
 
         .cell.given { font-weight: 900; }
-        .cell.player { font-weight: 900; color: var(--player-text); text-shadow: 1px 1px 2px rgba(0,0,0,0.2); }
-        .cell.selected { box-shadow: inset 0 0 0 4px #2196F3; z-index: 5; }
+        .cell.player { font-weight: 900; color: var(--player-text); text-shadow: 1px 1px 2px rgba(255,255,255,0.5); }
+        .cell.selected { box-shadow: inset 0 0 0 3px #0288D1; z-index: 5; background: var(--cell-highlight); }
         .cell.related { background: var(--cell-related); }
         .cell.same-val { background: var(--cell-same); }
         .cell.error { background: var(--cell-error-bg); color: var(--cell-error-text) !important; font-weight: 900; }
-        .cell .notes { position: absolute; font-size: 0.6rem; color: var(--note-text); width: 100%; display: flex; justify-content: space-between; padding: 0 2px; }
+        .cell .notes { position: absolute; font-size: 0.65rem; color: var(--note-text); width: 100%; display: flex; justify-content: space-between; padding: 0 3px; font-weight: bold; }
 
-        .anim-wiggle { animation: wiggleZoom 0.3s ease-in-out; }
-        @keyframes wiggleZoom { 0% { transform: scale(1); } 25% { transform: scale(1.2) rotate(-10deg); } 75% { transform: scale(1.2) rotate(10deg); } 100% { transform: scale(1); } }
+        .anim-wiggle { animation: wiggleZoom 0.25s ease-in-out; }
+        @keyframes wiggleZoom { 0% { transform: scale(1); } 25% { transform: scale(1.15) rotate(-8deg); } 75% { transform: scale(1.15) rotate(8deg); } 100% { transform: scale(1); } }
         
-        .floating-icon { position: absolute; font-size: 1.5rem; z-index: 10; pointer-events: none; animation: floatUpFade 0.6s ease-out forwards; }
-        @keyframes floatUpFade { 0% { opacity: 1; transform: translateY(10px) scale(0.5); } 100% { opacity: 0; transform: translateY(-30px) scale(1.2); } }
+        .floating-icon { position: absolute; font-size: 1.8rem; z-index: 10; pointer-events: none; animation: floatUpFade 0.7s ease-out forwards; }
+        @keyframes floatUpFade { 0% { opacity: 1; transform: translateY(15px) scale(0.5); } 100% { opacity: 0; transform: translateY(-35px) scale(1.3); } }
 
-        .mobile-controls { width: 100%; max-width: 450px; margin-top: 15px; display: flex; flex-direction: column; gap: 8px; transition: opacity 0.5s; z-index: 10; }
-        .numpad-row { display: flex; gap: 8px; justify-content: center; width: 100%; }
-        .numpad-btn { flex: 1; padding: 15px 0; font-size: 1.5rem; border-radius: 8px; border: 1px solid #D7CCC8; background: white; color: var(--text-color); font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); cursor: pointer; }
-        .numpad-btn.disabled { opacity: 0.3; pointer-events: none; background: #eee; box-shadow: none; }
+        .mobile-controls { width: 100%; max-width: 420px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; transition: opacity 0.5s; z-index: 10; padding-bottom: 20px; }
+        .numpad-row { display: flex; gap: 6px; justify-content: center; width: 100%; }
+        .numpad-btn { flex: 1; padding: 12px 0; font-size: 1.5rem; border-radius: 8px; border: 1px solid #D7CCC8; background: white; color: var(--text-color); font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.05); cursor: pointer; transition: 0.1s; }
+        .numpad-btn:active { background: #f0f0f0; transform: scale(0.95); }
+        .numpad-btn.disabled { opacity: 0.25; pointer-events: none; background: #eee; box-shadow: none; }
         .numpad-btn.toggle-note.active { background: #E1F5FE; border-color: #03A9F4; color: #0288D1; }
-        .numpad-btn.action-del { background: #FFEBEE; color: #D32F2F; border-color: #EF9A9A; font-size: 1.8rem; }
+        .numpad-btn.action-del { background: #FFEBEE; color: #D32F2F; border-color: #EF9A9A; font-size: 1.6rem; }
 
-        .guess-section { text-align: center; margin-top: 1rem; width: 100%; z-index: 10; }
-        .guess-buttons { display: flex; flex-direction: column; gap: 10px; max-width: 400px; margin: 0 auto; width: 100%; }
-        .guess-btn { background: white; border: 2px solid var(--primary); padding: 12px; border-radius: 8px; font-size: 1.2rem; font-weight: bold; color: var(--text-color); transition: 0.3s; width: 100%; cursor: pointer; }
-        .guess-btn.popped { animation: pop 0.4s forwards; pointer-events: none; }
-        @keyframes pop { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.2); opacity: 0.5; } 100% { transform: scale(0); opacity: 0; display: none; } }
+        .guess-section { text-align: center; margin-top: 5px; width: 100%; z-index: 10; }
+        .guess-buttons { display: flex; flex-direction: column; gap: 8px; max-width: 400px; margin: 0 auto; width: 100%; }
+        .guess-btn { background: white; border: 2px solid var(--primary); padding: 12px; border-radius: 8px; font-size: 1.2rem; font-weight: bold; color: var(--text-color); width: 100%; cursor: pointer; }
+        .guess-btn:active { background: var(--primary); color: white; }
+        .guess-btn.popped { animation: pop 0.3s forwards; pointer-events: none; }
+        @keyframes pop { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.1); opacity: 0.5; } 100% { transform: scale(0); opacity: 0; display: none; } }
 
-        .floating-bubble { position: absolute; background: rgba(255,255,255,0.9); padding: 10px 20px; border-radius: 20px; font-weight: bold; color: #D32F2F; box-shadow: 0 4px 10px rgba(0,0,0,0.2); pointer-events: none; z-index: 100; animation: bubbleFloat 2.5s forwards; font-size: 1.2rem; }
-        @keyframes bubbleFloat { 0% { opacity: 0; transform: translateY(20px); } 10% { opacity: 1; transform: translateY(0); } 80% { opacity: 1; transform: translateY(-50px); } 100% { opacity: 0; transform: translateY(-70px); } }
+        .floating-bubble { position: absolute; background: rgba(255,255,255,0.95); padding: 12px 24px; border-radius: 25px; font-weight: bold; color: #D32F2F; box-shadow: 0 4px 12px rgba(0,0,0,0.2); pointer-events: none; z-index: 100; animation: bubbleFloat 2.5s forwards; font-size: 1.3rem; border: 2px solid #D32F2F; white-space: nowrap; }
+        @keyframes bubbleFloat { 0% { opacity: 0; transform: translateY(20px); } 10% { opacity: 1; transform: translateY(0); } 80% { opacity: 1; transform: translateY(-40px); } 100% { opacity: 0; transform: translateY(-60px); } }
 
-        #anvil { position: fixed; top: 0; left: 50%; transform: translateX(-50%) translateY(-100vh); font-size: 5rem; z-index: 200; pointer-events: none; text-shadow: 0 10px 10px rgba(0,0,0,0.5); }
+        #anvil { position: fixed; top: 0; left: 50%; transform: translateX(-50%) translateY(-100svh); font-size: 5rem; z-index: 200; pointer-events: none; text-shadow: 0 10px 10px rgba(0,0,0,0.5); }
         .anvil-drop { animation: anvilDropAnim 1s ease-in forwards; }
-        @keyframes anvilDropAnim { 0% { transform: translateX(-50%) translateY(-100vh); } 60% { transform: translateX(-50%) translateY(30vh); } 80% { transform: translateX(-50%) translateY(20vh); } 100% { transform: translateX(-50%) translateY(30vh); } }
+        @keyframes anvilDropAnim { 0% { transform: translateX(-50%) translateY(-100svh); } 60% { transform: translateX(-50%) translateY(30svh); } 80% { transform: translateX(-50%) translateY(20svh); } 100% { transform: translateX(-50%) translateY(30svh); } }
 
         .win-text { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0); background: rgba(255,255,255,0.95); padding: 20px 40px; border-radius: 15px; font-size: 2rem; font-weight: 900; color: #4CAF50; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 200; text-align: center; border: 4px solid #4CAF50; white-space: nowrap; }
         .win-text.show { animation: bounceZoom 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
         @keyframes bounceZoom { 0% { transform: translate(-50%, -50%) scale(0); } 100% { transform: translate(-50%, -50%) scale(1); } }
         
-        #confetti-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 999; }
+        #confetti-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100svh; pointer-events: none; z-index: 999; }
+
+        /* 音樂控制條 */
+        #audio-controls { position: fixed; bottom: 20px; right: 20px; background: rgba(255,255,255,0.95); padding: 5px 8px; border-radius: 25px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 1000; font-weight: bold; }
+        .vol-btn { background: var(--primary); color: white; border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 0; padding-bottom: 3px; }
+        .vol-btn:active { transform: scale(0.9); }
+        .vol-btn:disabled { background: #ccc; pointer-events: none; }
+        #vol-display { min-width: 45px; text-align: center; }
     </style>
 </head>
 <body>
     <div id="bg-layer"></div>
-    <audio id="bgm" src="happy-music.mp3" loop></audio>
+    
+    <div id="audio-controls">
+        <span>🎵</span>
+        <button id="vol-down" class="vol-btn">−</button>
+        <span id="vol-display">50%</span>
+        <button id="vol-up" class="vol-btn">+</button>
+    </div>
 
     <div id="setter-view" class="view-container active">
         <h1>🎉 數獨想搞乜鬼設定</h1>
@@ -120,7 +140,7 @@
             <div class="step-section">
                 <h2>1. 上傳估估吓圖片</h2>
                 <div id="upload-zone" class="upload-zone">
-                    <p>拖曳圖片至此，或<button type="button" class="text-btn">點擊瀏覽</button></p>
+                    <p>點擊此處選擇照片<br><br><span style="font-size:2rem;">📸</span></p>
                     <input type="file" id="file-input" accept="image/jpeg, image/png, image/webp" hidden>
                 </div>
             </div>
@@ -131,18 +151,18 @@
                     <img id="crop-image" src="" alt="預備裁剪">
                     <div id="crop-box"></div>
                 </div>
-                <div class="crop-controls">
-                    <button id="crop-up" class="ctrl-btn">⬆️</button>
-                    <div class="crop-row">
-                        <button id="crop-left" class="ctrl-btn">⬅️</button>
-                        <button id="crop-right" class="ctrl-btn">➡️</button>
-                    </div>
-                    <button id="crop-down" class="ctrl-btn">⬇️</button>
-                    <div class="crop-row" style="margin-top:5px;">
-                        <button id="crop-zoom-in" class="ctrl-btn">➕ 放大</button>
-                        <button id="crop-zoom-out" class="ctrl-btn">➖ 縮小</button>
-                    </div>
+                
+                <div class="crop-sliders">
+                    <label><span>🔍 縮放 (Zoom)</span></label>
+                    <input type="range" id="slider-zoom" min="50" max="300" value="150">
+                    
+                    <label><span>↔️ 左右移動 (X)</span></label>
+                    <input type="range" id="slider-x" min="0" max="100" value="50">
+                    
+                    <label><span>↕️ 上下移動 (Y)</span></label>
+                    <input type="range" id="slider-y" min="0" max="100" value="50">
                 </div>
+                
                 <button id="btn-confirm-crop" class="primary-btn">確認裁剪</button>
             </div>
             
@@ -155,22 +175,22 @@
                 </div>
                 <canvas id="preview-canvas" width="324" height="324"></canvas>
                 
-                <h3>想俾人估啲咩呢？(選項最多30字)<br><small style="color:red;">Note: 記得真相只有一個</small></h3>
+                <h3 style="margin-top: 15px; margin-bottom: 5px;">想俾人估啲咩呢？(選項最多30字)<br><small style="color:#D32F2F; font-size: 0.85rem;">Note: 記得真相只有一個</small></h3>
                 <div class="options-group">
                     <div class="option-input-row"><input type="radio" name="correct-option" value="0" checked><input type="text" class="opt-text" maxlength="30" placeholder="選項 1"></div>
                     <div class="option-input-row"><input type="radio" name="correct-option" value="1"><input type="text" class="opt-text" maxlength="30" placeholder="選項 2"></div>
                     <div class="option-input-row"><input type="radio" name="correct-option" value="2"><input type="text" class="opt-text" maxlength="30" placeholder="選項 3"></div>
                     <div class="option-input-row"><input type="radio" name="correct-option" value="3"><input type="text" class="opt-text" maxlength="30" placeholder="選項 4"></div>
                 </div>
-                <h3>祝賀訊息 (最多50字)</h3>
+                <h3 style="margin-top: 15px; margin-bottom: 5px;">祝賀訊息 (最多50字)</h3>
                 <input type="text" id="msg-input" maxlength="50" value="答對了！祝你生日快樂 🎉">
-                <button id="btn-start-game" class="primary-btn" style="width:100%; font-size:1.2rem; padding:15px;">開始遊戲</button>
+                <button id="btn-start-game" class="primary-btn">🚀 開始遊戲</button>
             </div>
         </div>
     </div>
 
     <div id="player-view" class="view-container hidden">
-        <h1 id="game-title" style="margin-bottom:10px;">數一數，獨一獨!</h1>
+        <h1 id="game-title" style="margin-bottom:8px;">數一數，獨一獨!</h1>
         <div class="game-board-container" id="board-container">
             <canvas id="game-canvas" width="486" height="486"></canvas>
             <div id="sudoku-grid" class="sudoku-grid"></div>
@@ -187,7 +207,7 @@
         </div>
 
         <div id="guess-section" class="guess-section hidden">
-            <h2 id="guess-prompt">請問這張圖是什麼？</h2>
+            <h2 id="guess-prompt" style="margin:5px 0 10px 0;">請問這張圖是什麼？</h2>
             <div id="guess-buttons" class="guess-buttons"></div>
         </div>
     </div>
@@ -197,52 +217,117 @@
     <canvas id="confetti-canvas"></canvas>
 
     <script>
-        // 設定音樂音量為 10%
-        document.getElementById('bgm').volume = 0.1;
-
+        // === 內建題庫 ===
         const PUZZLE_DB = {
             easy: [{p:"000260701680070090190004500820100040004602900050003028009300074040050036703018000", s:"435269781682571493197834562826195347374682915951743628519326874248957136763418259"}],
             medium: [{p:"020608000580009700000040000370000500600000004008000013000020000009800036000306090", s:"123678945584239761967145328372461589691583274458792613836924157219857436745316892"}],
             hard: [{p:"000000000000003085001020000000507000004000100090000000500000073002010000000040009", s:"987654321246173985351928467468537291734281156892465713519862873672319548123746859"}]
         };
 
-        // 強化 AudioContext 解鎖機制
-        let audioCtx = null;
-        const initAudio = () => {
-            if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            }
-            if (audioCtx.state === 'suspended') {
-                const buf = audioCtx.createBuffer(1, 1, 22050);
-                const src = audioCtx.createBufferSource();
-                src.buffer = buf; src.connect(audioCtx.destination); src.start(0);
-                audioCtx.resume();
-            }
-        };
+        // === 終極合成音效與 BGM 引擎 ===
+        const AudioEngine = (() => {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            let unlocked = false;
+            
+            // 音樂盒背景音樂邏輯 (五聲音階)
+            // 旋律: C4, G4, A4, E4, D4, G4, C5, A4
+            const notes = [261.63, 392.00, 440.00, 329.63, 293.66, 392.00, 523.25, 440.00];
+            let bgmEnabled = false;
+            let bgmStep = 0;
+            let nextNoteTime = 0;
+            let bgmTimer = null;
+            let masterGain = ctx.createGain();
+            
+            masterGain.connect(ctx.destination);
+            
+            // 預設音量 50% 等於 gain 0.04 (非常輕柔)
+            const volLevels = [0, 0.01, 0.02, 0.04, 0.06, 0.08, 0.1]; 
+            const displayLevels = [0, 15, 30, 50, 75, 90, 100];
+            let currVolIdx = 3; 
+            masterGain.gain.value = volLevels[currVolIdx];
 
-        const SFX = (() => {
-            function play(freq, type, duration, vol=0.1) {
-                initAudio(); // 確保每次點擊都嘗試喚醒
-                if(audioCtx && audioCtx.state === 'running') {
-                    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-                    osc.type = type; osc.frequency.value = freq;
-                    osc.connect(gain); gain.connect(audioCtx.destination);
-                    osc.start(); gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-                    gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
-                    osc.stop(audioCtx.currentTime + duration);
+            const updateVolUI = () => {
+                masterGain.gain.value = volLevels[currVolIdx];
+                document.getElementById('vol-display').textContent = displayLevels[currVolIdx] + '%';
+                document.getElementById('vol-down').disabled = (currVolIdx === 0);
+                document.getElementById('vol-up').disabled = (currVolIdx === volLevels.length - 1);
+            };
+            
+            document.getElementById('vol-down').addEventListener('click', () => {
+                if(currVolIdx > 0) { currVolIdx--; AudioEngine.playSFX('click'); updateVolUI(); }
+            });
+            document.getElementById('vol-up').addEventListener('click', () => {
+                if(currVolIdx < volLevels.length - 1) { currVolIdx++; AudioEngine.playSFX('click'); updateVolUI(); }
+            });
+            updateVolUI();
+
+            const unlockAudio = () => {
+                if(unlocked) return;
+                const buf = ctx.createBuffer(1, 1, 22050);
+                const src = ctx.createBufferSource();
+                src.buffer = buf; src.connect(ctx.destination); src.start(0);
+                ctx.resume().then(() => { unlocked = true; });
+                window.removeEventListener('pointerdown', unlockAudio);
+            };
+            window.addEventListener('pointerdown', unlockAudio, {once: true});
+
+            function scheduleBGM() {
+                if(!bgmEnabled) return;
+                while(nextNoteTime < ctx.currentTime + 0.1) {
+                    let osc = ctx.createOscillator();
+                    let gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = notes[bgmStep % notes.length];
+                    
+                    osc.connect(gain);
+                    gain.connect(masterGain);
+                    
+                    osc.start(nextNoteTime);
+                    gain.gain.setValueAtTime(0.5, nextNoteTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, nextNoteTime + 0.4);
+                    osc.stop(nextNoteTime + 0.4);
+                    
+                    nextNoteTime += 0.35; // 節奏速度
+                    bgmStep++;
                 }
+                bgmTimer = setTimeout(scheduleBGM, 50);
             }
+
+            function playTone(freq, type, duration, vol) {
+                if(ctx.state === 'suspended') ctx.resume();
+                const osc = ctx.createOscillator(), gain = ctx.createGain();
+                osc.type = type; osc.frequency.value = freq;
+                osc.connect(gain); gain.connect(masterGain);
+                osc.start(); 
+                // SFX volume is relative to master gain
+                gain.gain.setValueAtTime(vol * 5, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+                osc.stop(ctx.currentTime + duration);
+            }
+
             return {
-                click: () => play(600, 'sine', 0.1, 0.05),
-                correct: () => { play(600, 'sine', 0.1, 0.1); setTimeout(()=>play(800, 'sine', 0.15, 0.1), 100); },
-                wrong: () => play(150, 'sawtooth', 0.3, 0.1),
-                note: () => play(1000, 'sine', 0.05, 0.02),
-                del: () => play(300, 'square', 0.1, 0.05),
-                transition: () => play(400, 'sine', 1.0, 0.2),
-                pop: () => play(700, 'sine', 0.1, 0.1)
+                startBGM: () => {
+                    if(ctx.state === 'suspended') ctx.resume();
+                    bgmEnabled = true;
+                    nextNoteTime = ctx.currentTime + 0.1;
+                    scheduleBGM();
+                },
+                stopBGM: () => { bgmEnabled = false; clearTimeout(bgmTimer); },
+                playSFX: (type) => {
+                    switch(type) {
+                        case 'click': playTone(600, 'sine', 0.1, 0.2); break;
+                        case 'correct': playTone(600, 'sine', 0.1, 0.3); setTimeout(()=>playTone(800, 'sine', 0.15, 0.3), 100); break;
+                        case 'wrong': playTone(150, 'sawtooth', 0.3, 0.3); break;
+                        case 'note': playTone(1000, 'sine', 0.05, 0.1); break;
+                        case 'del': playTone(300, 'square', 0.1, 0.2); break;
+                        case 'transition': playTone(400, 'sine', 1.0, 0.4); break;
+                        case 'pop': playTone(700, 'sine', 0.1, 0.4); break;
+                    }
+                }
             };
         })();
 
+        // === 圖像處理引擎 ===
         const ImageProcessor = (() => {
             let imgData = null;
             const calcAvg = (pixels, startIdx, blockW, imgWidth) => {
@@ -280,6 +365,7 @@
             };
         })();
 
+        // === 動畫特效引擎 ===
         const Effects = (() => {
             let active = false, particles = [], animId = null;
             const canvas = document.getElementById('confetti-canvas'), ctx = canvas.getContext('2d');
@@ -318,7 +404,7 @@
                 },
                 showBubble: (text) => {
                     const b = document.createElement('div'); b.className = 'floating-bubble'; b.textContent = text;
-                    b.style.left = (Math.random()*40 + 20) + 'vw'; b.style.bottom = '150px';
+                    b.style.left = '50%'; b.style.transform = 'translateX(-50%)'; b.style.bottom = '120px';
                     document.body.appendChild(b); setTimeout(()=>b.remove(), 2500);
                 },
                 dropAnvil: () => document.getElementById('anvil').classList.add('anvil-drop'),
@@ -345,13 +431,7 @@
             const State = { diff: 'medium', imgCropped: false, puz: null, sol: null, board: null, notes: null, color9x9: [], wrong: 0, sel: {r:-1, c:-1}, noteMode: false, phase: 'sudoku' };
             const els = { viewS: document.getElementById('setter-view'), viewP: document.getElementById('player-view'), uploadInput: document.getElementById('file-input'), uploadZone: document.getElementById('upload-zone'), cropImg: document.getElementById('crop-image'), cropBox: document.getElementById('crop-box'), grid: document.getElementById('sudoku-grid'), canvas: document.getElementById('game-canvas') };
 
-            els.uploadZone.addEventListener('click', () => { initAudio(); els.uploadInput.click(); });
-            els.uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); els.uploadZone.classList.add('dragover'); });
-            els.uploadZone.addEventListener('dragleave', (e) => { els.uploadZone.classList.remove('dragover'); });
-            els.uploadZone.addEventListener('drop', (e) => {
-                e.preventDefault(); els.uploadZone.classList.remove('dragover');
-                if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
-            });
+            els.uploadZone.addEventListener('click', () => { els.uploadInput.click(); });
             els.uploadInput.addEventListener('change', (e) => {
                 if(e.target.files[0]) handleFile(e.target.files[0]);
             });
@@ -359,44 +439,60 @@
             function handleFile(file) {
                 if(!file.type.match('image.*')) return alert('請上傳有效的圖片檔！');
                 const r = new FileReader(); 
-                r.onload = ev => { els.cropImg.src = ev.target.result; document.getElementById('crop-section').classList.remove('hidden'); initCropControls(); }; 
+                r.onload = ev => { els.cropImg.src = ev.target.result; document.getElementById('crop-section').classList.remove('hidden'); els.cropImg.onload = initCropSliders; }; 
                 r.readAsDataURL(file);
             }
 
-            // 新版按鈕裁剪邏輯
-            let cbLeft = 0, cbTop = 0, cbSize = 150;
-            function initCropControls() {
-                cbLeft = 0; cbTop = 0; cbSize = 150;
+            // --- 新版滑桿裁剪邏輯 ---
+            const sZoom = document.getElementById('slider-zoom');
+            const sX = document.getElementById('slider-x');
+            const sY = document.getElementById('slider-y');
+            
+            function initCropSliders() {
+                // 初始化滑桿範圍
+                sZoom.max = Math.min(els.cropImg.width, els.cropImg.height);
+                sZoom.value = Math.min(150, sZoom.max);
                 updateCropBox();
             }
+
             function updateCropBox() {
-                const maxL = els.cropImg.width - cbSize;
-                const maxT = els.cropImg.height - cbSize;
-                cbLeft = Math.max(0, Math.min(cbLeft, maxL));
-                cbTop = Math.max(0, Math.min(cbTop, maxT));
-                els.cropBox.style.left = cbLeft + 'px';
-                els.cropBox.style.top = cbTop + 'px';
-                els.cropBox.style.width = cbSize + 'px';
-                els.cropBox.style.height = cbSize + 'px';
+                let size = parseInt(sZoom.value);
+                
+                // 動態更新 X, Y 滑桿最大值，防止框跑出圖片外
+                sX.max = els.cropImg.width - size;
+                sY.max = els.cropImg.height - size;
+                
+                let x = Math.min(parseInt(sX.value), parseInt(sX.max));
+                let y = Math.min(parseInt(sY.value), parseInt(sY.max));
+                
+                els.cropBox.style.width = size + 'px';
+                els.cropBox.style.height = size + 'px';
+                els.cropBox.style.left = x + 'px';
+                els.cropBox.style.top = y + 'px';
             }
-            const cropStep = 15;
-            document.getElementById('crop-up').onclick = () => { SFX.click(); cbTop -= cropStep; updateCropBox(); };
-            document.getElementById('crop-down').onclick = () => { SFX.click(); cbTop += cropStep; updateCropBox(); };
-            document.getElementById('crop-left').onclick = () => { SFX.click(); cbLeft -= cropStep; updateCropBox(); };
-            document.getElementById('crop-right').onclick = () => { SFX.click(); cbLeft += cropStep; updateCropBox(); };
-            document.getElementById('crop-zoom-in').onclick = () => { SFX.click(); cbSize += cropStep; updateCropBox(); };
-            document.getElementById('crop-zoom-out').onclick = () => { SFX.click(); cbSize = Math.max(50, cbSize - cropStep); updateCropBox(); };
+
+            sZoom.addEventListener('input', updateCropBox);
+            sX.addEventListener('input', updateCropBox);
+            sY.addEventListener('input', updateCropBox);
 
             document.getElementById('btn-confirm-crop').addEventListener('click', () => {
-                SFX.click();
+                AudioEngine.playSFX('click');
                 const ratio = els.cropImg.naturalWidth / els.cropImg.width;
-                const cData = {x: cbLeft*ratio, y: cbTop*ratio, w: cbSize*ratio, h: cbSize*ratio};
+                const size = parseInt(sZoom.value);
+                const cData = {
+                    x: parseInt(els.cropBox.style.left) * ratio, 
+                    y: parseInt(els.cropBox.style.top) * ratio, 
+                    w: size * ratio, 
+                    h: size * ratio
+                };
                 ImageProcessor.processImage(els.cropImg, cData); State.imgCropped = true;
                 document.getElementById('settings-section').classList.remove('hidden'); genPreview();
+                // 滾動到預覽區
+                document.getElementById('settings-section').scrollIntoView({ behavior: 'smooth' });
             });
 
-            document.querySelectorAll('.diff-btn').forEach(btn => btn.addEventListener('click', e => {
-                SFX.click();
+            document.querySelectorAll('.diff-btn').forEach(btn => btn.addEventListener('pointerdown', e => {
+                AudioEngine.playSFX('click');
                 document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active')); e.target.classList.add('active');
                 State.diff = e.target.dataset.diff; if(State.imgCropped) genPreview();
             }));
@@ -410,11 +506,14 @@
             }
 
             document.getElementById('btn-start-game').addEventListener('click', () => {
-                SFX.click();
-                document.getElementById('bgm').play().catch(e=>console.log("Autoplay prevented"));
+                AudioEngine.playSFX('click');
                 
+                // 動態鎖死螢幕，防止 iOS 數獨亂滑，改用 100svh
                 document.body.classList.add('playing');
                 window.scrollTo(0, 0);
+                
+                // 啟動純代碼 BGM
+                AudioEngine.startBGM();
                 
                 State.options = Array.from(document.querySelectorAll('.opt-text')).map((inp, i) => inp.value.trim() || `選項 ${i+1}`);
                 State.ansIdx = parseInt(document.querySelector('input[name="correct-option"]:checked').value);
@@ -434,7 +533,7 @@
                 els.grid.innerHTML = '';
                 for(let r=0; r<9; r++) for(let c=0; c<9; c++) {
                     let cell = document.createElement('div'); cell.className = 'cell'; cell.dataset.r=r; cell.dataset.c=c;
-                    cell.onpointerdown = e => { e.preventDefault(); if(State.phase==='sudoku') { State.sel = {r,c}; renderBoard(); SFX.click(); Effects.playCellAnim(cell, 'wiggle'); } };
+                    cell.onpointerdown = e => { e.preventDefault(); if(State.phase==='sudoku') { State.sel = {r,c}; renderBoard(); AudioEngine.playSFX('click'); Effects.playCellAnim(cell, 'wiggle'); } };
                     els.grid.appendChild(cell);
                 }
                 renderBoard();
@@ -487,23 +586,23 @@
                 if(isN) {
                     let nArr = State.notes[r][c], idx = nArr.indexOf(num);
                     if(idx>-1) nArr.splice(idx,1); else if(nArr.length<2) nArr.push(num);
-                    SFX.note();
+                    AudioEngine.playSFX('note');
                 } else {
                     State.board[r][c] = State.board[r][c] === num ? 0 : num; State.notes[r][c] = [];
                     let isErr = State.board[r][c]!==0 && State.board[r][c] !== parseInt(State.sol[r*9+c]);
-                    if(isErr) { SFX.wrong(); Effects.playCellAnim(els.grid.children[r*9+c], 'error'); }
-                    else if(State.board[r][c]!==0) { SFX.correct(); Effects.playCellAnim(els.grid.children[r*9+c], 'success'); }
+                    if(isErr) { AudioEngine.playSFX('wrong'); Effects.playCellAnim(els.grid.children[r*9+c], 'error'); }
+                    else if(State.board[r][c]!==0) { AudioEngine.playSFX('correct'); Effects.playCellAnim(els.grid.children[r*9+c], 'success'); }
                 }
                 renderBoard();
             }
 
             document.querySelectorAll('.numpad-btn[data-val]').forEach(b => b.onpointerdown = e => { e.preventDefault(); handleInp(parseInt(b.dataset.val), State.noteMode); });
-            document.getElementById('btn-note').onpointerdown = e => { e.preventDefault(); SFX.click(); State.noteMode = !State.noteMode; document.getElementById('btn-note').classList.toggle('active', State.noteMode); document.getElementById('btn-note').textContent = State.noteMode ? '✏️ 筆記模式: 開' : '✏️ 筆記模式: 關'; };
-            document.getElementById('btn-delete').onpointerdown = e => { e.preventDefault(); if(State.sel.r>-1 && State.puz[State.sel.r*9+State.sel.c]==='0') { State.board[State.sel.r][State.sel.c] = 0; SFX.del(); renderBoard(); } };
+            document.getElementById('btn-note').onpointerdown = e => { e.preventDefault(); AudioEngine.playSFX('click'); State.noteMode = !State.noteMode; document.getElementById('btn-note').classList.toggle('active', State.noteMode); document.getElementById('btn-note').textContent = State.noteMode ? '✏️ 筆記模式: 開' : '✏️ 筆記模式: 關'; };
+            document.getElementById('btn-delete').onpointerdown = e => { e.preventDefault(); if(State.sel.r>-1 && State.puz[State.sel.r*9+State.sel.c]==='0') { State.board[State.sel.r][State.sel.c] = 0; AudioEngine.playSFX('del'); renderBoard(); } };
 
             function checkWin() {
                 for(let r=0; r<9; r++) for(let c=0; c<9; c++) if(State.board[r][c]===0 || getConflicts()[r][c]) return;
-                State.phase = 'transition'; SFX.transition(); setTimeout(unlockAnim, 500);
+                State.phase = 'transition'; AudioEngine.playSFX('transition'); setTimeout(unlockAnim, 500);
             }
 
             function unlockAnim() {
@@ -523,20 +622,21 @@
                 const bc = document.getElementById('guess-buttons'); bc.innerHTML = '';
                 State.options.forEach((opt, i) => {
                     let b = document.createElement('button'); b.className = 'guess-btn'; b.textContent = opt;
-                    b.onclick = () => guess(i, b); bc.appendChild(b);
+                    b.onpointerdown = (e) => { e.preventDefault(); guess(i, b); }
+                    bc.appendChild(b);
                 });
                 document.getElementById('guess-section').classList.remove('hidden');
             }
 
             function guess(idx, btnBtn) {
                 if(idx === State.ansIdx) {
-                    Effects.showWin(State.msg); Effects.startConfetti(); SFX.correct();
+                    Effects.showWin(State.msg); Effects.startConfetti(); AudioEngine.playSFX('correct');
                     document.getElementById('guess-section').classList.add('hidden');
                 } else {
-                    State.wrong++; SFX.pop(); btnBtn.classList.add('popped'); SFX.transition();
+                    State.wrong++; AudioEngine.playSFX('pop'); btnBtn.classList.add('popped'); AudioEngine.playSFX('transition');
                     if(State.wrong === 1) { Effects.showBubble("幅相太矇係咪要戴眼鏡👓"); setGridOpacity(0.5); upRes(27); }
                     else if(State.wrong === 2) { Effects.showBubble("哎呀，仲唔夠清晰？？"); setGridOpacity(0.2); upRes(81); }
-                    else if(State.wrong === 3) { document.getElementById('guess-section').classList.add('hidden'); setGridOpacity(0); upRes(243); Effects.dropAnvil(); SFX.wrong(); setTimeout(()=>Effects.showWin("真係估佢唔到喎🫣"), 1000); }
+                    else if(State.wrong === 3) { document.getElementById('guess-section').classList.add('hidden'); setGridOpacity(0); upRes(243); Effects.dropAnvil(); AudioEngine.playSFX('wrong'); setTimeout(()=>Effects.showWin("真係估佢唔到喎🫣"), 1000); }
                 }
             }
             function setGridOpacity(op) { for(let i=0; i<81; i++) els.grid.children[i].style.opacity = op; }
