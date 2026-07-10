@@ -9,16 +9,15 @@
             --primary: #FF8C69; --primary-hover: #FF7043;
             --bg-color: #FFF8F0; --text-color: #5D4037;
             --grid-border: #6D4C41; --cell-bg: rgba(255, 255, 255, 0.95);
-            /* 初代顏色微幅加深 15~20% */
+            /* 調回更輕柔的綠色，保護眼睛 */
             --cell-highlight: #81D4FA; 
-            --cell-related: #C5E1A5; 
+            --cell-related: #E8F5E9; 
             --cell-same: #FFF176; 
-            --cell-error-bg: #E53935; /* 錯誤紅 */
+            --cell-error-bg: #E53935; 
             --cell-error-text: #FFFFFF; 
             --note-text: #757575; --player-text: #0D47A1; 
         }
         
-        /* 防雙擊縮放與反白，全面優化觸控體驗 */
         * { box-sizing: border-box; font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color); overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
         body.playing { overflow: hidden; }
@@ -30,7 +29,6 @@
         @keyframes flowerSway { 0% { transform: rotate(-10deg) scale(0.9); } 100% { transform: rotate(10deg) scale(1.1); } }
         @keyframes leafFall { 0% { transform: translate(0, -50px) rotate(0deg); opacity: 0; } 10% { opacity: 0.5; } 90% { opacity: 0.5; } 100% { transform: translate(-200px, 100vh) rotate(360deg); opacity: 0; } }
 
-        /* 使用 100svh 完美避開 iOS 上下工具列 */
         .view-container { display: flex; flex-direction: column; align-items: center; padding: 1rem; min-height: 100svh; transition: opacity 0.4s ease; width: 100%; overflow-y: auto; }
         .view-container.hidden { display: none; opacity: 0; }
         .hidden { display: none !important; }
@@ -44,9 +42,9 @@
         
         .cropper-container { position: relative; width: 100%; max-width: 280px; margin: 0 auto; overflow: hidden; background: #eee; border: 1px solid #ccc; line-height: 0; }
         .cropper-container img { display: block; max-width: 100%; pointer-events: none; }
-        #crop-box { position: absolute; top: 0; left: 0; width: 150px; height: 150px; border: 2px solid var(--primary); background: rgba(255, 140, 105, 0.3); pointer-events: none; transition: all 0.05s linear; box-shadow: 0 0 0 999px rgba(0,0,0,0.4); }
+        /* 移除 transition 解決滑桿拖曳卡頓問題 */
+        #crop-box { position: absolute; top: 0; left: 0; width: 150px; height: 150px; border: 2px solid var(--primary); background: rgba(255, 140, 105, 0.3); pointer-events: none; box-shadow: 0 0 0 999px rgba(0,0,0,0.4); }
         
-        /* 裁剪滑桿設計 */
         .crop-sliders { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; width: 100%; max-width: 280px; margin-left: auto; margin-right: auto; }
         .crop-sliders label { font-size: 0.9rem; font-weight: bold; color: var(--text-color); display: flex; justify-content: space-between; }
         .crop-sliders input[type="range"] { width: 100%; touch-action: pan-x; margin: 0; height: 25px; accent-color: var(--primary); }
@@ -63,11 +61,18 @@
         .opt-text:focus, #msg-input:focus { border-color: var(--primary); }
         #preview-canvas { border: 1px solid #ccc; max-width: 150px; width: 100%; image-rendering: pixelated; margin: 10px auto; display: block; border-radius: 8px; }
 
-        /* 遊戲階段 UI */
         .game-board-container { position: relative; margin: 0 auto; width: 100%; max-width: 420px; aspect-ratio: 1 / 1; background: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-radius: 4px; overflow: hidden; }
         #game-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; transition: opacity 1.5s ease, filter 0.8s ease; image-rendering: pixelated; opacity: 0; }
         
-        .sudoku-grid { display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); width: 100%; height: 100%; border: 3px solid var(--grid-border); background: var(--grid-border); gap: 1px; z-index: 2; position: relative; transition: all 1s; }
+        /* 3D 砸落原圖特效 */
+        .smash-out { animation: smashAnim 1s cubic-bezier(0.25, 1, 0.5, 1) forwards; z-index: 20; position: relative; border-radius: 8px; }
+        @keyframes smashAnim {
+            0% { transform: scale(1); filter: brightness(1); }
+            40% { transform: scale(1.15) translateY(-20px); filter: brightness(1.2); box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+            100% { transform: scale(1) translateY(0); filter: brightness(1); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        }
+
+        .sudoku-grid { display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); width: 100%; height: 100%; border: 3px solid var(--grid-border); background: var(--grid-border); gap: 1px; z-index: 2; position: relative; transition: opacity 1s; }
         .cell { background: var(--cell-bg); display: flex; align-items: center; justify-content: center; font-size: clamp(1.2rem, 6vw, 1.8rem); cursor: pointer; position: relative; transition: background-color 0.1s; }
         
         .cell:nth-child(3n) { border-right: 2px solid var(--grid-border); }
@@ -110,29 +115,16 @@
         .anvil-drop { animation: anvilDropAnim 1s ease-in forwards; }
         @keyframes anvilDropAnim { 0% { transform: translateX(-50%) translateY(-100svh); } 60% { transform: translateX(-50%) translateY(30svh); } 80% { transform: translateX(-50%) translateY(20svh); } 100% { transform: translateX(-50%) translateY(30svh); } }
 
-        .win-text { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0); background: rgba(255,255,255,0.95); padding: 20px 40px; border-radius: 15px; font-size: 2rem; font-weight: 900; color: #4CAF50; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 200; text-align: center; border: 4px solid #4CAF50; white-space: nowrap; }
+        /* 修復祝賀訊息排版與動畫 */
+        .win-text { position: fixed; bottom: 12%; left: 50%; transform: translateX(-50%) scale(0); background: rgba(255,255,255,0.95); padding: 15px 25px; border-radius: 15px; font-size: 1.5rem; font-weight: 900; color: #4CAF50; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 200; text-align: center; border: 4px solid #4CAF50; width: 85%; max-width: 400px; white-space: normal; word-wrap: break-word; line-height: 1.4; }
         .win-text.show { animation: bounceZoom 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-        @keyframes bounceZoom { 0% { transform: translate(-50%, -50%) scale(0); } 100% { transform: translate(-50%, -50%) scale(1); } }
+        @keyframes bounceZoom { 0% { transform: translateX(-50%) scale(0); } 100% { transform: translateX(-50%) scale(1); } }
         
         #confetti-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100svh; pointer-events: none; z-index: 999; }
-
-        /* 音樂控制條 */
-        #audio-controls { position: fixed; bottom: 20px; right: 20px; background: rgba(255,255,255,0.95); padding: 5px 8px; border-radius: 25px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 1000; font-weight: bold; }
-        .vol-btn { background: var(--primary); color: white; border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 0; padding-bottom: 3px; }
-        .vol-btn:active { transform: scale(0.9); }
-        .vol-btn:disabled { background: #ccc; pointer-events: none; }
-        #vol-display { min-width: 45px; text-align: center; }
     </style>
 </head>
 <body>
     <div id="bg-layer"></div>
-    
-    <div id="audio-controls">
-        <span>🎵</span>
-        <button id="vol-down" class="vol-btn">−</button>
-        <span id="vol-display">50%</span>
-        <button id="vol-up" class="vol-btn">+</button>
-    </div>
 
     <div id="setter-view" class="view-container active">
         <h1>🎉 數獨想搞乜鬼設定</h1>
@@ -217,49 +209,33 @@
     <canvas id="confetti-canvas"></canvas>
 
     <script>
-        // === 內建題庫 ===
         const PUZZLE_DB = {
             easy: [{p:"000260701680070090190004500820100040004602900050003028009300074040050036703018000", s:"435269781682571493197834562826195347374682915951743628519326874248957136763418259"}],
             medium: [{p:"020608000580009700000040000370000500600000004008000013000020000009800036000306090", s:"123678945584239761967145328372461589691583274458792613836924157219857436745316892"}],
             hard: [{p:"000000000000003085001020000000507000004000100090000000500000073002010000000040009", s:"987654321246173985351928467468537291734281156892465713519862873672319548123746859"}]
         };
 
-        // === 終極合成音效與 BGM 引擎 ===
+        // === 終極版純代碼音樂盒引擎 (大魚 + 生日快樂 + 如願 組曲) ===
         const AudioEngine = (() => {
             const ctx = new (window.AudioContext || window.webkitAudioContext)();
             let unlocked = false;
             
-            // 音樂盒背景音樂邏輯 (五聲音階)
-            // 旋律: C4, G4, A4, E4, D4, G4, C5, A4
-            const notes = [261.63, 392.00, 440.00, 329.63, 293.66, 392.00, 523.25, 440.00];
-            let bgmEnabled = false;
-            let bgmStep = 0;
-            let nextNoteTime = 0;
-            let bgmTimer = null;
+            // 音階頻率表
+            const fMap = { 'C4':261.6, 'D4':293.7, 'E4':329.6, 'F4':349.2, 'G4':392.0, 'A4':440.0, 'B4':493.9, 'C5':523.3, 'D5':587.3, 'E5':659.3, 'F5':698.5, 'G5':784.0, 'A5':880.0, '0':0 };
+            
+            // 三首歌的純文字樂譜 (音符:節拍)
+            const medleyStr = 
+                "G4:0.5 G4:0.5 A4:1 G4:1 C5:1 B4:2 G4:0.5 G4:0.5 A4:1 G4:1 D5:1 C5:2 G4:0.5 G4:0.5 G5:1 E5:1 C5:1 B4:1 A4:1 F5:0.5 F5:0.5 E5:1 C5:1 D5:1 C5:2 0:1 " + // 祝你生日快樂
+                "A4:0.5 B4:0.5 C5:1.5 B4:0.5 A4:0.5 G4:0.5 E4:2 A4:0.5 B4:0.5 C5:1.5 D5:0.5 E5:1.5 G5:0.5 D5:2 C5:0.5 D5:0.5 E5:1.5 G5:0.5 A5:1.5 G5:0.5 E5:0.5 D5:0.5 C5:0.5 D5:2 0:1 " + // 大魚 (怕你飛遠去...)
+                "C5:0.5 D5:0.5 E5:1.5 G5:0.5 D5:1.5 C5:0.5 D5:0.5 C5:0.5 A4:2 C5:0.5 D5:0.5 E5:1.5 G5:0.5 A5:1.5 G5:0.5 E5:0.5 D5:0.5 C5:0.5 D5:2 0:2"; // 如願 (而我將愛你所愛的人人間...)
+            
+            const bgmNotes = medleyStr.split(' ').filter(s=>s).map(s => { let p=s.split(':'); return {f: fMap[p[0]], d: parseFloat(p[1])}; });
+            
+            let bgmEnabled = false, bgmStep = 0, nextNoteTime = 0, bgmTimer = null, beatLen = 0.45;
             let masterGain = ctx.createGain();
             
+            masterGain.gain.value = 0.03; // 音樂盒極低音量，不干擾音效
             masterGain.connect(ctx.destination);
-            
-            // 預設音量 50% 等於 gain 0.04 (非常輕柔)
-            const volLevels = [0, 0.01, 0.02, 0.04, 0.06, 0.08, 0.1]; 
-            const displayLevels = [0, 15, 30, 50, 75, 90, 100];
-            let currVolIdx = 3; 
-            masterGain.gain.value = volLevels[currVolIdx];
-
-            const updateVolUI = () => {
-                masterGain.gain.value = volLevels[currVolIdx];
-                document.getElementById('vol-display').textContent = displayLevels[currVolIdx] + '%';
-                document.getElementById('vol-down').disabled = (currVolIdx === 0);
-                document.getElementById('vol-up').disabled = (currVolIdx === volLevels.length - 1);
-            };
-            
-            document.getElementById('vol-down').addEventListener('click', () => {
-                if(currVolIdx > 0) { currVolIdx--; AudioEngine.playSFX('click'); updateVolUI(); }
-            });
-            document.getElementById('vol-up').addEventListener('click', () => {
-                if(currVolIdx < volLevels.length - 1) { currVolIdx++; AudioEngine.playSFX('click'); updateVolUI(); }
-            });
-            updateVolUI();
 
             const unlockAudio = () => {
                 if(unlocked) return;
@@ -274,21 +250,17 @@
             function scheduleBGM() {
                 if(!bgmEnabled) return;
                 while(nextNoteTime < ctx.currentTime + 0.1) {
-                    let osc = ctx.createOscillator();
-                    let gain = ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.value = notes[bgmStep % notes.length];
-                    
-                    osc.connect(gain);
-                    gain.connect(masterGain);
-                    
-                    osc.start(nextNoteTime);
-                    gain.gain.setValueAtTime(0.5, nextNoteTime);
-                    gain.gain.exponentialRampToValueAtTime(0.001, nextNoteTime + 0.4);
-                    osc.stop(nextNoteTime + 0.4);
-                    
-                    nextNoteTime += 0.35; // 節奏速度
-                    bgmStep++;
+                    let note = bgmNotes[bgmStep % bgmNotes.length];
+                    if(note.f > 0) {
+                        let osc = ctx.createOscillator(), gain = ctx.createGain();
+                        osc.type = 'sine'; osc.frequency.value = note.f;
+                        osc.connect(gain); gain.connect(masterGain);
+                        osc.start(nextNoteTime);
+                        gain.gain.setValueAtTime(0.5, nextNoteTime); // Envelope (Music box style)
+                        gain.gain.exponentialRampToValueAtTime(0.001, nextNoteTime + (note.d * beatLen) - 0.05);
+                        osc.stop(nextNoteTime + (note.d * beatLen));
+                    }
+                    nextNoteTime += note.d * beatLen; bgmStep++;
                 }
                 bgmTimer = setTimeout(scheduleBGM, 50);
             }
@@ -299,8 +271,7 @@
                 osc.type = type; osc.frequency.value = freq;
                 osc.connect(gain); gain.connect(masterGain);
                 osc.start(); 
-                // SFX volume is relative to master gain
-                gain.gain.setValueAtTime(vol * 5, ctx.currentTime);
+                gain.gain.setValueAtTime(vol * 5, ctx.currentTime); // 讓 SFX 比 BGM 大聲
                 gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
                 osc.stop(ctx.currentTime + duration);
             }
@@ -308,11 +279,8 @@
             return {
                 startBGM: () => {
                     if(ctx.state === 'suspended') ctx.resume();
-                    bgmEnabled = true;
-                    nextNoteTime = ctx.currentTime + 0.1;
-                    scheduleBGM();
+                    bgmEnabled = true; nextNoteTime = ctx.currentTime + 0.1; scheduleBGM();
                 },
-                stopBGM: () => { bgmEnabled = false; clearTimeout(bgmTimer); },
                 playSFX: (type) => {
                     switch(type) {
                         case 'click': playTone(600, 'sine', 0.1, 0.2); break;
@@ -327,7 +295,6 @@
             };
         })();
 
-        // === 圖像處理引擎 ===
         const ImageProcessor = (() => {
             let imgData = null;
             const calcAvg = (pixels, startIdx, blockW, imgWidth) => {
@@ -361,11 +328,15 @@
                         let col = colors[i++]; ctx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
                         ctx.fillRect(c*blockW, r*blockW, blockW, blockW);
                     }
+                },
+                // 完美還原清晰原圖
+                renderOriginal: (canvas) => {
+                    const ctx = canvas.getContext('2d');
+                    ctx.putImageData(imgData, 0, 0);
                 }
             };
         })();
 
-        // === 動畫特效引擎 ===
         const Effects = (() => {
             let active = false, particles = [], animId = null;
             const canvas = document.getElementById('confetti-canvas'), ctx = canvas.getContext('2d');
@@ -443,13 +414,11 @@
                 r.readAsDataURL(file);
             }
 
-            // --- 新版滑桿裁剪邏輯 ---
             const sZoom = document.getElementById('slider-zoom');
             const sX = document.getElementById('slider-x');
             const sY = document.getElementById('slider-y');
             
             function initCropSliders() {
-                // 初始化滑桿範圍
                 sZoom.max = Math.min(els.cropImg.width, els.cropImg.height);
                 sZoom.value = Math.min(150, sZoom.max);
                 updateCropBox();
@@ -457,8 +426,6 @@
 
             function updateCropBox() {
                 let size = parseInt(sZoom.value);
-                
-                // 動態更新 X, Y 滑桿最大值，防止框跑出圖片外
                 sX.max = els.cropImg.width - size;
                 sY.max = els.cropImg.height - size;
                 
@@ -487,7 +454,6 @@
                 };
                 ImageProcessor.processImage(els.cropImg, cData); State.imgCropped = true;
                 document.getElementById('settings-section').classList.remove('hidden'); genPreview();
-                // 滾動到預覽區
                 document.getElementById('settings-section').scrollIntoView({ behavior: 'smooth' });
             });
 
@@ -508,11 +474,10 @@
             document.getElementById('btn-start-game').addEventListener('click', () => {
                 AudioEngine.playSFX('click');
                 
-                // 動態鎖死螢幕，防止 iOS 數獨亂滑，改用 100svh
                 document.body.classList.add('playing');
                 window.scrollTo(0, 0);
                 
-                // 啟動純代碼 BGM
+                // 啟動終極版音樂盒組曲
                 AudioEngine.startBGM();
                 
                 State.options = Array.from(document.querySelectorAll('.opt-text')).map((inp, i) => inp.value.trim() || `選項 ${i+1}`);
@@ -523,8 +488,8 @@
                 State.notes = Array.from({length:9}, () => Array.from({length:9}, () => []));
                 State.wrong = 0; State.sel = {r:-1, c:-1}; State.noteMode = false; State.phase = 'sudoku';
                 
-                els.grid.style.background = 'var(--grid-border)'; els.grid.style.border = '3px solid var(--grid-border)'; els.grid.style.gap = '1px';
-                els.canvas.style.opacity = '0';
+                els.grid.style.background = 'var(--grid-border)'; els.grid.style.border = '3px solid var(--grid-border)'; els.grid.style.gap = '1px'; els.grid.style.opacity = '1';
+                els.canvas.style.opacity = '0'; els.canvas.classList.remove('smash-out');
                 
                 initGrid(); els.viewS.classList.add('hidden'); els.viewP.classList.remove('hidden');
             });
@@ -630,6 +595,11 @@
 
             function guess(idx, btnBtn) {
                 if(idx === State.ansIdx) {
+                    // 正確還原清晰原圖，並發動 Z軸砸落動畫
+                    ImageProcessor.renderOriginal(els.canvas);
+                    els.canvas.classList.add('smash-out');
+                    els.grid.style.opacity = '0';
+                    
                     Effects.showWin(State.msg); Effects.startConfetti(); AudioEngine.playSFX('correct');
                     document.getElementById('guess-section').classList.add('hidden');
                 } else {
